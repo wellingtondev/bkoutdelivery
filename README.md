@@ -15,6 +15,26 @@ MVP executável do sistema de remessas, entregador e tracking público.
 
 O MVP usa armazenamento em memória para funcionar imediatamente. O próximo passo de produção é conectar Firebase Auth/Firestore e persistir localização/entregas.
 
+## Limpeza automatica as 22h
+
+Entregas `WAITING` ou `OUT_FOR_DELIVERY` vencem as 22h do dia agendado no fuso `America/Sao_Paulo`, inclusive se ja estiverem pagas. Concluidas e agendadas para dias futuros sao preservadas. O painel do motoboy oculta as vencidas; a exclusao permanente e executada no servidor, sem depender do navegador aberto.
+
+A funcao em `functions/` roda a cada 15 minutos, incluindo 22:00, com novas tentativas e recuperacao de dias anteriores. A execucao pode ocorrer depois do horario nominal do agendador. Remove entrega e tracking correspondentes, retira a parada da rota e invalida previsoes restantes em transacao. Uma conclusao ou mudanca de dia concorrente e revalidada antes de excluir. Sem data confiavel, o registro nao e apagado automaticamente. Registros legados usam a mesma prioridade de data do painel: `deliveryDate`, `createdAt` em Brasilia e data da remessa.
+
+### Publicacao necessaria
+
+O build Angular e o deploy Vercel **nao publicam a funcao agendada**. Para ativar a exclusao real no projeto Firebase configurado, em terminal autenticado e com permissao de deploy:
+
+```powershell
+npm.cmd ci --prefix functions
+npx.cmd firebase-tools login
+npx.cmd firebase-tools deploy --only functions:delivery-cleanup --project delivery-bkout
+```
+
+Confira os requisitos de faturamento/APIs e o job gerado no Firebase/Cloud Scheduler antes de considerar a automacao ativa. Nenhuma chave de conta de servico deve ser colocada no Angular ou no repositorio. Validacao offline: `npm.cmd run test:cleanup`. Os testes nao removem dados reais. A rotina e idempotente; os limites operacionais e tentativas estao no codigo da funcao. Se houver volume acima do limite de uma execucao, acompanhe os logs e as execucoes seguintes.
+
+Referencias oficiais: [agendamento](https://firebase.google.com/docs/functions/schedule-functions), [codebases e publicacao seletiva](https://firebase.google.com/docs/functions/organize-functions), [runtime Node](https://firebase.google.com/docs/functions/manage-functions).
+
 ## Firebase
 Crie um projeto no Firebase Console, habilite Authentication (Email/Senha) e Firestore. Substitua o DeliveryService por um repositório Firestore e configure Security Rules por papel (STORE/DRIVER). Nunca exponha telefone/endereço em consultas públicas; o tracking deve usar token aleatório.
 
@@ -172,3 +192,12 @@ Se o mapa abre mas a busca é negada, confira no projeto da chave: **APIs e serv
 Referência: https://developers.google.com/maps/documentation/javascript/place-autocomplete-data.
 No cadastro de nova entrega, o switch Adicionar manualmente libera endereço e taxa sem Google ou ponto obrigatório. Sem coordenadas, o tracking acompanha status, mas não calcula trajeto/chegada nem inclui o destino no mapa de clientes. A taxa manual não é substituída pelas zonas. Desligar o switch restaura o fluxo automático.
 Na loja, Fechamento por período permite escolher data inicial e final (inclusive), com atalhos Esta semana e Semana anterior (segunda a domingo). Soma taxas de entregas concluídas por motoboy, pela data de confirmação em Brasília, independentemente de o pedido estar pago. Expandir cada motoboy mostra dias/clientes/taxas. Entregas sem responsável ficam separadas; datas e taxas inválidas são sinalizadas. O resumo ajuda a conferir o pagamento semanal, mas não registra repasse efetuado.
+
+## Solicitação de taxa e custo das rotas
+Na visão do motoboy, **Valor de entrega** permite solicitar R$ 10, R$ 12 ou R$ 15 para uma entrega atribuída à sua rota. A taxa vigente permanece até aprovação. A loja usa **Valores de entrega** para aprovar/recusar e comparar o cliente com as zonas no Google Maps. A aprovação pode ocorrer depois da conclusão e atualizar o fechamento; preserva pagamento e datas, sem registrar nova cobrança. Alteração de endereço/taxa enquanto pendente exige recusa e nova solicitação.
+
+O resumo de custos usa as rotas **em aberto** do dia selecionado, desde Rua Cândida Mendonça Bilharinho, 621, na ordem salva. Parâmetros iniciais 35 km/l e R$ 6,10/l, editáveis na sessão, com retorno opcional. Calcula somente combustível, não manutenção/mão de obra. Google Routes precisa estar habilitado; ausência de coordenadas, ordem válida ou resposta completa impede estimativa. O botão de cálculo dispara a consulta, sem consultas automáticas a cada alteração.
+
+Antes de usar em produção, publique o `firestore.rules` atualizado junto à versão do app. As regras bloqueiam alteração direta de taxa pelo DRIVER e decisões fora da loja. A alteração do arquivo local não publica regras no Firebase. A prévia `test-preview` usa solicitações, zonas e distâncias fictícias e não valida acesso ao Firestore de produção.
+
+O **Custo estimado da semana** permite selecionar uma semana (segunda a domingo) e calcular por motoboy as entregas concluídas pela data de confirmação em Brasília. A distância é estimada desde a loja, por dia, na sequência de conclusão dos clientes, com retorno final opcional. Mostra gasto de combustível total, média por dia efetivamente trabalhado e média por entrega. Não reconstrói retornos intermediários para coletas nem GPS histórico. Dias sem coordenadas impedem o cálculo completo; falha em um dia não vira total parcial. Entregas sem data ou vínculo com motoboy são sinalizadas como excluídas.

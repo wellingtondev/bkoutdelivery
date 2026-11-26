@@ -20,14 +20,12 @@ export class RouteCostService {
       const batch=stops.slice(offset,offset+26);
       const response=await withAbort(Route.computeRoutes({
         origin,destination:batch[batch.length-1],intermediates:batch.slice(0,-1).map(location=>({location})),
-        travelMode:'DRIVING',routingPreference:'TRAFFIC_UNAWARE',optimizeWaypointOrder:false,computeAlternativeRoutes:false,fields:['legs.distanceMeters']
+        travelMode:'DRIVING',routingPreference:'TRAFFIC_UNAWARE',optimizeWaypointOrder:false,computeAlternativeRoutes:false,fields:['distanceMeters']
       }) as Promise<any>,signal);
-      const legs=response.routes?.[0]?.legs;
-      if(!Array.isArray(legs)||legs.length!==batch.length)throw new Error('Resposta de distância incompleta. Tente novamente.');
-      for(const leg of legs){
-        if(!Number.isFinite(leg.distanceMeters)||leg.distanceMeters<0)throw new Error('Distância inválida recebida do Google Maps.');
-        distance+=leg.distanceMeters;
-      }
+      const route=response.routes?.[0];
+      if(!route || route.distanceMeters == null)throw new Error('Resposta de distância incompleta. Tente novamente.');
+      if(!Number.isFinite(route.distanceMeters)||route.distanceMeters<0)throw new Error('Distância inválida recebida do Google Maps.');
+      distance+=route.distanceMeters;
       origin=batch[batch.length-1];
     }
     if(signal.aborted)throw new DOMException('Cálculo cancelado.','AbortError');
