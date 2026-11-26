@@ -31,3 +31,11 @@ export function weeklyCostRoutes(deliveries:Delivery[],start:string,end:string):
  }}
  return result;
 }
+
+export function costMonth(anchor:string):{start:string;end:string}|null{
+ if(!validDeliveryDate(anchor))return null;
+ const date=new Date(anchor+'T12:00:00Z');
+ const start=anchor.slice(0,7)+'-01';
+ date.setUTCMonth(date.getUTCMonth()+1,0);
+ return {start,end:date.toISOString().slice(0,10)};
+}
