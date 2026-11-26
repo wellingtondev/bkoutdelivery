@@ -3,7 +3,7 @@ import { Component, Input, OnChanges, OnDestroy, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Delivery, Shipment } from '../../models/models';
-import { CostRoute, fuelEstimate, openCostRoutes, validRoutePoint } from '../../core/route-cost';
+import { CostRoute, shipmentTrips, fuelEstimate, openCostRoutes, validRoutePoint } from '../../core/route-cost';
 import { RouteCostService } from '../../core/route-cost.service';
 import { ROUTE_ORIGIN_ADDRESS } from '../../core/route-estimator';
 
@@ -16,7 +16,7 @@ export class RouteCostSummaryComponent implements OnChanges,OnDestroy {
   readonly originAddress=ROUTE_ORIGIN_ADDRESS;
   consumption=35;
   fuelPrice=6.10;
-  includeReturn=false;
+  includeReturn=true;
   routes:CostRoute[]=[];
   readonly results=signal<Record<string,number>>({});
   readonly pending=signal<Record<string,boolean>>({});
@@ -26,7 +26,7 @@ export class RouteCostSummaryComponent implements OnChanges,OnDestroy {
   constructor(private readonly costs:RouteCostService){}
   ngOnChanges():void {
     const routes=openCostRoutes(this.deliveries,this.shipments,this.day);
-    const signature=JSON.stringify([this.day,routes.map(route=>[route.driverId,route.deliveries.map(d=>[d.shipmentId,d.id,d.routeOrder,d.lat,d.lng,d.address,d.status,d.deliveryFee])])]);
+    const signature=JSON.stringify([this.day,this.shipments.map(s=>[s.id,s.time]),routes.map(route=>[route.driverId,route.deliveries.map(d=>[d.shipmentId,d.id,d.routeOrder,d.lat,d.lng,d.address,d.status,d.deliveryFee])])]);
     if(signature!==this.signature){this.invalidate();this.signature=signature;}
     this.routes=routes;
   }
@@ -42,7 +42,11 @@ export class RouteCostSummaryComponent implements OnChanges,OnDestroy {
     this.pending.update(values=>({...values,[route.driverId]:true}));this.errors.update(values=>({...values,[route.driverId]:''}));
     this.results.update(values=>{const next={...values};delete next[route.driverId];return next;});
     try{
-      const meters=await this.costs.calculate(route.deliveries,this.includeReturn,request.signal);
+      let meters=0;
+      for(const trip of shipmentTrips(route.deliveries,this.shipments)){
+        if(request.signal.aborted)return;
+        meters+=await this.costs.calculate(trip,true,request.signal);
+      }
       if(!request.signal.aborted&&this.requests.get(route.driverId)===request)this.results.update(values=>({...values,[route.driverId]:meters}));
     }catch(error){if(!request.signal.aborted&&this.requests.get(route.driverId)===request)this.errors.update(values=>({...values,[route.driverId]:error instanceof Error?error.message:'Não foi possível calcular a rota. Verifique o Google Maps e tente novamente.'}));}
     finally{if(this.requests.get(route.driverId)===request){this.requests.delete(route.driverId);this.pending.update(values=>({...values,[route.driverId]:false}));}}

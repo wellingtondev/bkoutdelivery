@@ -25,3 +25,14 @@ export function fuelEstimate(distanceMeters:number, consumption:number, price:nu
   const liters=kilometers/consumption;
   return {kilometers,liters,cost:liters*price,costPerKm:price/consumption};
 }
+
+/** Each recurring shipment is a separate round trip; preserve order within it. */
+export function shipmentTrips(deliveries:Delivery[], shipments:Shipment[]=[]):Delivery[][] {
+ const groups=new Map<string,Delivery[]>();
+ for(const delivery of deliveries){
+  const time=shipments.find(s=>s.id===delivery.shipmentId)?.time;
+  const key=time||delivery.shipmentId;
+  const group=groups.get(key)??[];group.push(delivery);groups.set(key,group);
+ }
+ return [...groups.values()];
+}

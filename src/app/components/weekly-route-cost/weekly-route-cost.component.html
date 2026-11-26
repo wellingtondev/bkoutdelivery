@@ -3,7 +3,7 @@
  <label class="week-picker">Selecione um dia da semana<input type="date" [ngModel]="anchor" (ngModelChange)="selectWeek($event)"></label>
  @if(range;as week){<h3>{{week.start | date:'dd/MM/yyyy':'UTC'}} a {{week.end | date:'dd/MM/yyyy':'UTC'}}</h3>}@else{<p class="error">Selecione uma data válida.</p>}
  <p class="muted">Entregas concluídas na semana, pelo horário de Brasília. Usamos {{consumption}} km/l e {{fuelPrice | currency:'BRL':'symbol':'1.2-2':'pt-BR'}} por litro, conforme os parâmetros acima.</p>
- <p class="method">Estimativa por dia trabalhado: saída da loja → clientes na ordem de conclusão{{includeReturn ? ' → retorno à loja' : ''}}. Não inclui retornos intermediários para novas coletas, manutenção ou mão de obra; não é um registro do combustível efetivamente gasto.</p>
+ <p class="method">Cada remessa inclui saída da loja → clientes daquela remessa na ordem de conclusão → retorno à loja. A próxima remessa começa novamente na loja. Não inclui manutenção ou mão de obra; é uma estimativa de combustível.</p>
  @if(summary.excluded){<p class="muted">{{summary.excluded}} entrega(s) sem coordenadas desconsiderada(s). Totais e médias incluem apenas entregas com coordenadas e os dias correspondentes.</p>}
  @if(summary.missingDates){<p class="error">{{summary.missingDates}} entrega(s) concluída(s) no histórico sem data válida; não foi possível identificar a semana delas.</p>}
  @if(summary.unassigned){<p class="error">{{summary.unassigned}} entrega(s) desta semana sem motoboy identificado ficaram fora dos totais.</p>}

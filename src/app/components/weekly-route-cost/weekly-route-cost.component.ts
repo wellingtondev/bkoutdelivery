@@ -1,18 +1,19 @@
 import { Component, Input, OnChanges, OnDestroy, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import type { Delivery } from '../../models/models';
+import type { Delivery, Shipment } from '../../models/models';
 import { costWeek, weeklyCostRoutes, WorkedRouteGroup, WeeklyCostRoutes } from '../../core/weekly-route-cost';
-import { fuelEstimate, validRoutePoint } from '../../core/route-cost';
+import { shipmentTrips, fuelEstimate, validRoutePoint } from '../../core/route-cost';
 import { saoPauloDay } from '../../core/shipment-calendar';
 import { RouteCostService } from '../../core/route-cost.service';
 @Component({selector:'app-weekly-route-cost',standalone:true,imports:[CommonModule,FormsModule],templateUrl:'./weekly-route-cost.component.html',styleUrl:'./weekly-route-cost.component.css'})
 export class WeeklyRouteCostComponent implements OnChanges,OnDestroy {
  @Input() deliveries:Delivery[]=[];
+ @Input() shipments:Shipment[]=[];
  @Input() driverNames:Record<string,string>={};
  @Input() consumption=35;
  @Input() fuelPrice=6.10;
- @Input() includeReturn=false;
+ @Input() includeReturn=true;
  anchor=saoPauloDay();
  summary:WeeklyCostRoutes={groups:[],missingDates:0,unassigned:0,excluded:0};
  readonly distances=signal<Record<string,Record<string,number>>>({});
@@ -31,7 +32,7 @@ export class WeeklyRouteCostComponent implements OnChanges,OnDestroy {
  missingPoint(group:WorkedRouteGroup):boolean{return group.days.some(day=>day.deliveries.some(d=>!validRoutePoint(d)));}
  private refresh():void{
   const range=this.range;const next=range?weeklyCostRoutes(this.deliveries,range.start,range.end):{groups:[],missingDates:0,unassigned:0,excluded:0};
-  const signature=JSON.stringify([range,this.consumption,this.fuelPrice,this.includeReturn,next.groups.map(g=>[g.driverId,g.days.map(day=>[day.day,day.deliveries.map(d=>[d.shipmentId,d.id,d.deliveredAt,d.lat,d.lng,d.address])])])]);
+  const signature=JSON.stringify([range,this.shipments.map(s=>[s.id,s.time]),this.consumption,this.fuelPrice,this.includeReturn,next.groups.map(g=>[g.driverId,g.days.map(day=>[day.day,day.deliveries.map(d=>[d.shipmentId,d.id,d.deliveredAt,d.lat,d.lng,d.address])])])]);
   if(signature!==this.signature){this.invalidate();this.signature=signature;}this.summary=next;
  }
  private invalidate():void{this.requests.forEach(c=>c.abort());this.requests.clear();this.distances.set({});this.pending.set({});this.errors.set({});}
@@ -46,7 +47,13 @@ export class WeeklyRouteCostComponent implements OnChanges,OnDestroy {
    const daily:Record<string,number>={};
    for(const day of group.days){
     if(request.signal.aborted)return;
-    const meters=await this.costs.calculate(day.deliveries,this.includeReturn,request.signal);
+    let meters=0;
+    for(const trip of shipmentTrips(day.deliveries,this.shipments)){
+     if(request.signal.aborted)return;
+     const part=await this.costs.calculate(trip,true,request.signal);
+     if(!Number.isFinite(part)||part<0)throw new Error('Distância inválida na remessa.');
+     meters+=part;
+    }
     if(!Number.isFinite(meters)||meters<0)throw new Error('Distância inválida. Não foi possível calcular a semana completa.');
     daily[day.day]=meters;
    }
