@@ -7,6 +7,7 @@ import { AuthService } from '../../core/auth.service';
 import { arrivalWhatsApp } from '../../core/driver-actions';
 import { amountToCollect, paymentLabel } from '../../core/payment';
 import { Delivery } from '../../models/models';
+import { FeeChangeService } from '../../core/fee-change.service';
 import { DriverHistoryComponent } from '../../components/driver-history/driver-history.component';
 import { driverDayGroups } from './driver-groups';
 import { isDeliveryExpired } from '../../core/delivery-expiration';
@@ -55,6 +56,29 @@ import { isDeliveryExpired } from '../../core/delivery-expiration';
               </div>
               <p>{{d.address}}</p>
               <div class="collection" [class.paid]="d.paid"><span>{{d.paid ? 'Pedido pago' : 'A RECEBER DO CLIENTE'}}</span><strong>{{amount(d) | currency:'BRL':'symbol':'1.2-2':'pt-BR'}}</strong><b>{{payment(d)}}</b></div>
+              <section class="fee-request" aria-label="Alteração do valor da entrega">
+                @if(d.feeChangeRequest; as request){
+                  <p class="fee-status" role="status">
+                    @if(request.status==='PENDING'){Solicitado {{request.proposedFee | currency:'BRL':'symbol':'1.2-2':'pt-BR'}} · Aguardando aprovação da loja. Vale a taxa atual até a aprovação.}
+                    @else if(request.status==='REJECTED'){Solicitação de {{request.proposedFee | currency:'BRL':'symbol':'1.2-2':'pt-BR'}} recusada pela loja.}
+                    @else{Solicitação de {{request.proposedFee | currency:'BRL':'symbol':'1.2-2':'pt-BR'}} aprovada pela loja.}
+                  </p>
+                }
+                <button type="button" class="mini fee-open" [disabled]="feeSaving() || !canRequestFee(d)" (click)="openFee(d)" [attr.aria-expanded]="feeEditor()===feeKey(d)">Valor de entrega</button>
+                @if(!d.driverId){<small>Salve sua rota ou inicie a entrega para solicitar outro valor.</small>}
+                @if(feeEditor()===feeKey(d)){
+                  <div class="fee-editor">
+                    <label>Taxa solicitada
+                      <select [value]="proposedFee()" (change)="setFee($event)" [disabled]="feeSaving()">
+                        <option value="10">R$ 10,00</option><option value="12">R$ 12,00</option><option value="15">R$ 15,00</option>
+                      </select>
+                    </label>
+                    <small>Atual: {{d.deliveryFee | currency:'BRL':'symbol':'1.2-2':'pt-BR'}}. Salvar envia uma solicitação para a loja.</small>
+                    <div class="actions"><button type="button" class="btn" [disabled]="feeSaving() || proposedFee()===d.deliveryFee || !canRequestFee(d)" (click)="saveFee(d)">{{feeSaving() ? 'Enviando…' : 'Salvar solicitação'}}</button><button type="button" class="btn secondary" [disabled]="feeSaving()" (click)="feeEditor.set(null)">Cancelar</button></div>
+                    @if(feeError()){<p role="alert" class="feedback">{{feeError()}}</p>}
+                  </div>
+                }
+              </section>
               @if(!collapsed().includes(d.id)){
                 <p><b class="product-lines">{{d.product}}</b> · {{d.status === 'OUT_FOR_DELIVERY' ? 'Em rota' : 'Aguardando'}}</p>
                 @if(d.notes){<div class="delivery-note"><b>📝 Observação da loja</b><p>{{d.notes}}</p></div>}
@@ -73,9 +97,28 @@ import { isDeliveryExpired } from '../../core/delivery-expiration';
       } @empty {<p class="muted">Nenhuma entrega disponível.</p>}
     </main>
   `,
-  styles: [`.job-heading{display:flex;align-items:flex-start;gap:12px}.job-heading .delivery-toggle{flex:1;min-width:0;gap:8px;padding:8px 0}.delivery-toggle strong{min-width:0;overflow-wrap:anywhere}.delivery-fee{flex-shrink:0;text-align:right;background:#142b20;border:1px solid #285d40;border-radius:12px;padding:8px 12px}.delivery-fee small{display:block;color:#a6cbb2;font-size:11px}.delivery-fee strong{display:block;color:#9ee0b8;font-size:20px;white-space:nowrap;margin-top:4px}.route-planner{margin-top:20px}.route-stop{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #333}.route-stop>div{display:flex;gap:8px}.route-stop span{overflow-wrap:anywhere}.shipment-group{margin-top:28px}.delivery-toggle{display:flex;justify-content:space-between;width:100%;background:none;border:0;color:inherit;font-size:20px;text-align:left;cursor:pointer}.collection{display:grid;gap:6px;border:1px solid #f3b34c;background:#352513;padding:16px;border-radius:12px;color:#ffe0a3}.collection strong{font-size:28px}.collection.paid{border-color:#285d40;background:#142b20;color:#9ee0b8}.delivery-note{padding:14px;background:#242429;border-left:3px solid #ed3024;margin:16px 0;white-space:pre-wrap;overflow-wrap:anywhere}.whatsapp{background:#176d42}.statusbar small{display:block;margin-top:6px}.feedback{color:#ff8b83}.job .actions{flex-wrap:wrap}.job .actions .btn{flex:1;min-width:150px}.job h3{margin-bottom:4px}.open-title{margin-top:36px;padding-top:26px;border-top:1px solid #29292e}`]
+  styles: [`.fee-request{margin:16px 0;padding:12px 0;border-top:1px solid #34343d}.fee-open{min-height:44px;padding:8px 0}.fee-open:disabled{opacity:.5;cursor:not-allowed}.fee-request>small{display:block}.fee-status{font-size:13px;line-height:1.6}.fee-editor{display:grid;gap:12px;padding:16px;background:#202025;border-radius:12px}.fee-editor label{display:grid;gap:8px}.fee-editor select{width:100%;padding:12px;border:1px solid #555560;background:#09090b;color:white;border-radius:8px}.job-heading{display:flex;align-items:flex-start;gap:12px}.job-heading .delivery-toggle{flex:1;min-width:0;gap:8px;padding:8px 0}.delivery-toggle strong{min-width:0;overflow-wrap:anywhere}.delivery-fee{flex-shrink:0;text-align:right;background:#142b20;border:1px solid #285d40;border-radius:12px;padding:8px 12px}.delivery-fee small{display:block;color:#a6cbb2;font-size:11px}.delivery-fee strong{display:block;color:#9ee0b8;font-size:20px;white-space:nowrap;margin-top:4px}.route-planner{margin-top:20px}.route-stop{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #333}.route-stop>div{display:flex;gap:8px}.route-stop span{overflow-wrap:anywhere}.shipment-group{margin-top:28px}.delivery-toggle{display:flex;justify-content:space-between;width:100%;background:none;border:0;color:inherit;font-size:20px;text-align:left;cursor:pointer}.collection{display:grid;gap:6px;border:1px solid #f3b34c;background:#352513;padding:16px;border-radius:12px;color:#ffe0a3}.collection strong{font-size:28px}.collection.paid{border-color:#285d40;background:#142b20;color:#9ee0b8}.delivery-note{padding:14px;background:#242429;border-left:3px solid #ed3024;margin:16px 0;white-space:pre-wrap;overflow-wrap:anywhere}.whatsapp{background:#176d42}.statusbar small{display:block;margin-top:6px}.feedback{color:#ff8b83}.job .actions{flex-wrap:wrap}.job .actions .btn{flex:1;min-width:150px}.job h3{margin-bottom:4px}.open-title{margin-top:36px;padding-top:26px;border-top:1px solid #29292e}`]
 })
 export class DriverComponent implements OnInit, OnDestroy {
+  readonly feeEditor=signal<string|null>(null);
+  readonly proposedFee=signal(10);
+  readonly feeSaving=signal(false);
+  readonly feeError=signal('');
+  feeKey(delivery:Delivery):string{return delivery.shipmentId+'/'+delivery.id;}
+  canRequestFee(delivery:Delivery):boolean{return !!this.auth.user?.uid && delivery.driverId===this.auth.user.uid && delivery.status!=='DELIVERED' && delivery.feeChangeRequest?.status!=='PENDING';}
+  openFee(delivery:Delivery):void {
+    if(this.feeSaving()||!this.canRequestFee(delivery))return;
+    this.feeError.set('');this.proposedFee.set([10,12,15].includes(delivery.deliveryFee)?delivery.deliveryFee:10);
+    this.feeEditor.set(this.feeKey(delivery));
+  }
+  setFee(event:Event):void{this.proposedFee.set(Number((event.target as HTMLSelectElement).value));}
+  async saveFee(delivery:Delivery):Promise<void>{
+    if(this.feeSaving()||!this.canRequestFee(delivery)||![10,12,15].includes(this.proposedFee())||this.proposedFee()===delivery.deliveryFee)return;
+    this.feeSaving.set(true);this.feeError.set('');
+    try{await this.fees.request(delivery,this.proposedFee());this.feeEditor.set(null);}
+    catch(error){this.feeError.set(error instanceof Error?error.message:'Não foi possível enviar a solicitação.');}
+    finally{this.feeSaving.set(false);}
+  }
   readonly originAddress = ROUTE_ORIGIN_ADDRESS;
   private routeRequest?: AbortController;
   readonly routeIds = signal<string[]>([]);
@@ -143,7 +186,7 @@ export class DriverComponent implements OnInit, OnDestroy {
   readonly jobs = computed(() => this.svc.deliveries().filter(delivery => delivery.status !== 'DELIVERED'
     && (!delivery.driverId || delivery.driverId === this.auth.user?.uid)
     && !isDeliveryExpired(delivery, this.svc.shipments(), this.expirationClock())));
-  constructor(public svc: DeliveryService, public location: LocationService, public auth: AuthService, private estimator: RouteEstimator) {}
+  constructor(public svc: DeliveryService, public location: LocationService, public auth: AuthService, private estimator: RouteEstimator, private fees: FeeChangeService) {}
   ngOnInit(): void {
     this.refreshExpirationClock();
     this.expirationTimer = setInterval(this.refreshExpirationClock, 30000);

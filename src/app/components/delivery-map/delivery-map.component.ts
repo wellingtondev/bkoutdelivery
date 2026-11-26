@@ -7,6 +7,8 @@ export class DeliveryMapComponent implements AfterViewInit,OnChanges,OnDestroy {
  @Input() destination:Point|null=null;
  @Input() driverPosition:Point|null=null;
  @Input() selectable=false;
+ @Input() fitZones=false;
+ @Input() destinationLabel='Destino da entrega';
  @Input() zones:DeliveryZones|null=null;
  @Input() routePath:Point[]=[];
  @Output() destinationChange=new EventEmitter<Point>();
@@ -56,13 +58,14 @@ export class DeliveryMapComponent implements AfterViewInit,OnChanges,OnDestroy {
   if(!this.map)return;
   const destination=this.valid(this.destination)?this.destination:null,driver=this.valid(this.driverPosition)?this.driverPosition:null;
   if(destination){
-   if(!this.destinationMarker){this.destinationMarker=new this.Marker({map:this.map,position:destination,content:this.icon('●','#ed3024'),title:'Destino da entrega',gmpDraggable:this.selectable});this.destinationMarker.addListener('dragend',(event:any)=>{if(this.selectable&&event.latLng)this.select(event.latLng.toJSON());});}
-   this.destinationMarker.position=destination;this.destinationMarker.gmpDraggable=this.selectable;
+   if(!this.destinationMarker){this.destinationMarker=new this.Marker({map:this.map,position:destination,content:this.icon('●','#ed3024'),title:this.destinationLabel,gmpDraggable:this.selectable});this.destinationMarker.addListener('dragend',(event:any)=>{if(this.selectable&&event.latLng)this.select(event.latLng.toJSON());});}
+   this.destinationMarker.position=destination;this.destinationMarker.title=this.destinationLabel;this.destinationMarker.gmpDraggable=this.selectable;
   }else{this.removeMarker(this.destinationMarker);this.destinationMarker=undefined;}
   if(driver){if(!this.driverMarker)this.driverMarker=new this.Marker({map:this.map,position:driver,content:this.icon('🐺','#202126'),title:'Última localização do entregador Blackout'});else this.driverMarker.position=driver;}
   else{this.removeMarker(this.driverMarker);this.driverMarker=undefined;}
-  const positions=JSON.stringify([destination,driver]);if(positions===this.lastPositions)return;this.lastPositions=positions;
-  if(destination&&driver){const bounds=new this.maps.LatLngBounds();bounds.extend(destination);bounds.extend(driver);this.map.fitBounds(bounds,40);}
+  const positions=JSON.stringify([destination,driver,this.fitZones?this.zones:null,this.fitZones]);if(positions===this.lastPositions)return;this.lastPositions=positions;
+  if(this.fitZones&&this.zones&&!validateDeliveryZones(this.zones)){const bounds=new this.maps.LatLngBounds();this.zones.yellow.forEach(point=>bounds.extend(point));this.zones.green.forEach(point=>bounds.extend(point));if(destination)bounds.extend(destination);if(driver)bounds.extend(driver);this.map.fitBounds(bounds,40);}
+  else if(destination&&driver){const bounds=new this.maps.LatLngBounds();bounds.extend(destination);bounds.extend(driver);this.map.fitBounds(bounds,40);}
   else if(destination||driver){this.map.setCenter(destination||driver);this.map.setZoom(17);}
  }
  selectCenter():void{if(this.map&&this.selectable)this.select(this.map.getCenter().toJSON());}

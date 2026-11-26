@@ -28,7 +28,33 @@ service cloud.firestore {
       match /deliveries/{deliveryId} {
         allow read: if staff();
         allow create, delete: if role('STORE');
-        allow update: if role('STORE') || role('DRIVER');
+        // The displayed fee remains authoritative until STORE approves a proposal.
+        function validFeeProposal() {
+          let proposal = request.resource.data.feeChangeRequest;
+          return resource.data.get('driverId', '') == request.auth.uid
+            && resource.data.status in ['WAITING', 'OUT_FOR_DELIVERY']
+            && resource.data.get('feeChangeRequest', {}).get('status', '') != 'PENDING'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['feeChangeRequest'])
+            && proposal is map
+            && proposal.keys().hasAll(['id', 'status', 'currentFee', 'proposedFee', 'requestedBy', 'requestedAt', 'address', 'lat', 'lng'])
+            && proposal.keys().hasOnly(['id', 'status', 'currentFee', 'proposedFee', 'requestedBy', 'requestedAt', 'address', 'lat', 'lng'])
+            && proposal.id is string && proposal.id.size() > 0 && proposal.id.size() <= 128
+            && proposal.id != resource.data.get('feeChangeRequest', {}).get('id', '')
+            && proposal.status == 'PENDING'
+            && proposal.currentFee == resource.data.deliveryFee
+            && proposal.currentFee is number && proposal.currentFee >= 0
+            && proposal.proposedFee in [10, 12, 15] && proposal.proposedFee != proposal.currentFee
+            && proposal.requestedBy == request.auth.uid && proposal.requestedAt == request.time
+            && proposal.address == resource.data.address
+            && proposal.lat == resource.data.get('lat', null)
+            && proposal.lng == resource.data.get('lng', null);
+        }
+        allow update: if role('STORE') || (role('DRIVER')
+          && resource.data.get('driverId', null) in [null, '', request.auth.uid]
+          && (request.resource.data.get('driverId', null) == resource.data.get('driverId', null)
+            || request.resource.data.get('driverId', null) == request.auth.uid)
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['deliveryFee', 'feeZone'])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['feeChangeRequest']) || validFeeProposal()));
       }
     }
     match /driverLocations/{driverId} {

@@ -8,7 +8,8 @@
     "build": "ng build",
     "test": "ng test",
     "test:service": "node --test tests/delivery.service.test.cjs",
-    "test:features": "node --test tests/*.test.cjs"
+    "test:features": "node --test tests/*.test.cjs",
+    "test:cleanup": "node --test tests/delivery-cleanup.test.cjs tests/delivery-expiration.test.cjs"
   },
   "dependencies": {
     "@angular/animations": "^20.2.0",

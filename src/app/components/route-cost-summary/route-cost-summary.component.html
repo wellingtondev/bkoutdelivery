@@ -1,0 +1,43 @@
+<details class="cost-summary card" open>
+ <summary class="cost-toggle">Custos de entrega <span>Expandir / minimizar</span></summary>
+  <p class="eyebrow">PLANEJAMENTO DA LOJA</p>
+  <h2 id="route-cost-title">Rotas em aberto e resumo semanal</h2>
+  <p class="muted">Dia selecionado: {{day | date:'dd/MM/yyyy':'UTC'}}. Entregas atribuídas a cada motoboy, na ordem salva por ele.</p>
+  <div class="parameters">
+    <label>Consumo da moto (km/l)<input type="number" min="0.1" step="0.1" [(ngModel)]="consumption" (ngModelChange)="invalidate()"></label>
+    <label>Combustível (R$/litro)<input type="number" min="0.01" step="0.01" [(ngModel)]="fuelPrice" (ngModelChange)="invalidate()"></label>
+    <label class="return"><input type="checkbox" [(ngModel)]="includeReturn" (ngModelChange)="invalidate()"> Incluir retorno à retirada</label>
+  </div>
+  @if(!validParameters){<p class="error" role="alert">Informe consumo e preço do combustível maiores que zero.</p>}
+  <p class="origin"><b>Retirada:</b> {{originAddress}}</p>
+  <p class="muted">Estimativa de combustível para percorrer as paradas em aberto saindo da loja. Não representa o trajeto já realizado e não inclui manutenção, mão de obra ou pedágios.</p>
+  <details class="cost-section" open><summary>Rotas em aberto do dia</summary>
+  <details class="cost-section" open><summary>Rotas em aberto do dia</summary>
+  @for(route of routes;track route.driverId){
+    <article class="driver-route">
+      <div class="route-header"><h3>{{name(route.driverId)}}</h3><span>{{route.deliveries.length}} entrega(s) com coordenadas</span></div>
+      <ol class="stops">@for(delivery of route.deliveries;track delivery.shipmentId+'/'+delivery.id){<li><b>{{delivery.customerName}}</b><span>{{delivery.address}}</span><small>{{delivery.routeOrder ? 'Posição salva: '+delivery.routeOrder : 'Sem ordem salva'}}</small></li>}</ol>
+      @if(includeReturn){<p class="muted">↩ Retorno à retirada incluído.</p>}
+      @if(!route.orderValid){<p class="error">A ordem está incompleta ou repetida. Peça ao motoboy para salvar a ordem da rota antes de calcular.</p>}
+      @if(route.excluded){<p class="muted">{{route.excluded}} entrega(s) sem coordenadas desconsiderada(s) nesta estimativa.</p>}
+      @if(fees(route);as total){<p>Taxas vigentes: <b>{{total | currency:'BRL':'symbol':'1.2-2':'pt-BR'}}</b> · Média por entrega: <b>{{total/route.deliveries.length | currency:'BRL':'symbol':'1.2-2':'pt-BR'}}</b></p>}
+      <button class="btn" [disabled]="!route.deliveries.length || !route.deliveries.length || !validParameters || !route.orderValid || pointMissing(route) || pending()[route.driverId]" (click)="calculate(route)">{{pending()[route.driverId] ? 'Calculando no Google Maps…' : 'Calcular custo da rota'}}</button>
+      @if(errors()[route.driverId]){<p class="error" role="alert">{{errors()[route.driverId]}}</p>}
+      @if(estimate(route.driverId);as estimate){
+        <div class="metrics" role="status">
+          <div><small>Distância pelas ruas</small><strong>{{estimate.kilometers | number:'1.1-2':'pt-BR'}} km</strong></div>
+          <div><small>Combustível estimado</small><strong>{{estimate.liters | number:'1.2-2':'pt-BR'}} l</strong></div>
+          <div><small>Custo de combustível</small><strong>{{estimate.cost | currency:'BRL':'symbol':'1.2-2':'pt-BR'}}</strong></div>
+          <div><small>Combustível por km</small><strong>{{estimate.costPerKm | currency:'BRL':'symbol':'1.2-3':'pt-BR'}}</strong></div>
+          <div><small>Combustível por entrega</small><strong>{{estimate.cost/route.deliveries.length | currency:'BRL':'symbol':'1.2-2':'pt-BR'}}</strong></div>
+        </div>
+        <small class="muted">Distâncias: Google Maps. Estimativa sujeita ao trajeto escolhido e ao consumo real da moto.</small>
+      }
+    </article>
+  }@empty{<p class="empty">Nenhuma rota em aberto atribuída a um motoboy neste dia. As entregas concluídas ficam fora desta estimativa.</p>}
+</details>
+<app-weekly-route-cost [deliveries]="deliveries" [driverNames]="driverNames" [consumption]="consumption" [fuelPrice]="fuelPrice" [includeReturn]="includeReturn"></app-weekly-route-cost>
+
+</details>
+
+</details>

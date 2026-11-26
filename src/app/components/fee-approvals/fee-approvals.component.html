@@ -1,0 +1,34 @@
+<div class="overlay">
+  <section #panel class="card modal approvals" role="dialog" aria-modal="true" aria-labelledby="fee-approvals-title" (keydown)="onKeydown($event)">
+    <div class="heading"><div><p class="eyebrow">APROVAÇÃO DA LOJA</p><h2 id="fee-approvals-title">Valores de entrega</h2></div><button type="button" class="x close" [disabled]="saving()" aria-label="Fechar valores de entrega" (click)="close()">×</button></div>
+    <p class="muted">{{pending.length}} solicitação(ões) pendente(s), incluindo outros dias. A taxa vigente só muda quando você aprova.</p>
+    @if(message()){<p role="status" class="success">{{message()}}</p>}
+    @if(error()){<p role="alert" class="error">{{error()}}</p>}
+    @if(selected; as delivery){
+      <div class="review-layout">
+        <nav class="request-list" aria-label="Solicitações pendentes">
+          @for(item of pending;track key(item)){
+            <button type="button" [class.selected]="key(item)===key(delivery)" [attr.aria-current]="key(item)===key(delivery)?'true':null" [disabled]="saving()" (click)="select(item)">
+              <strong>{{item.customerName}}</strong><span>{{item.deliveryDate ? (item.deliveryDate | date:'dd/MM/yyyy':'UTC') : 'Data não informada'}}</span><span>{{item.deliveryFee | currency:'BRL':'symbol':'1.2-2':'pt-BR'}} → {{item.feeChangeRequest?.proposedFee | currency:'BRL':'symbol':'1.2-2':'pt-BR'}}</span>
+            </button>
+          }
+        </nav>
+        <div class="review-detail">
+          <h3>{{delivery.customerName}}</h3><p>{{delivery.address}}</p>
+          <p class="muted">Motoboy: {{driverNames[delivery.feeChangeRequest!.requestedBy] || delivery.feeChangeRequest!.requestedBy}}</p>
+          @if(delivery.status==='DELIVERED'){<p class="zone-label">Entrega concluída. Aprovar atualizará a taxa no fechamento do motoboy; não registra uma nova cobrança ao cliente.</p>}
+          <div class="amounts"><div><small>Taxa atual</small><strong>{{delivery.deliveryFee | currency:'BRL':'symbol':'1.2-2':'pt-BR'}}</strong></div><div class="proposed"><small>Valor solicitado</small><strong>{{delivery.feeChangeRequest?.proposedFee | currency:'BRL':'symbol':'1.2-2':'pt-BR'}}</strong></div></div>
+          @if(zonesService.loading()){<p role="status">Carregando zonas…</p>}
+          @else if(zonesService.error()){<p role="alert" class="error">{{zonesService.error()}}</p>}
+          @else if(!zonesService.config()){<p>As zonas ainda não foram configuradas. Cadastre-as em Zonas de entrega para comparar os valores.</p>}
+          @if(point(delivery); as destination){
+            <app-delivery-map [destination]="destination" [destinationLabel]="delivery.customerName" [zones]="zonesService.config()" [fitZones]="true"></app-delivery-map>
+            <p class="zone-label">{{zoneLabel(delivery)}}</p>
+          } @else {<p class="missing-point">Este cliente não tem um ponto válido salvo no mapa. Confira o endereço na entrega antes de aprovar; não há posição disponível para comparar com as zonas.</p>}
+          <div class="legend" aria-label="Valores por zona"><span class="green">Verde · R$ 10,00</span><span class="yellow">Amarela · R$ 12,00</span><span class="outside">Além da amarela · R$ 15,00</span></div>
+          <div class="decision"><button type="button" class="btn secondary" [disabled]="saving()" (click)="decide(delivery,false)">Recusar e manter atual</button><button type="button" class="btn" [disabled]="saving()" (click)="decide(delivery,true)">{{saving()?'Salvando…':'Aprovar valor solicitado'}}</button></div>
+        </div>
+      </div>
+    } @else {<p class="empty">Nenhuma alteração de valor aguardando aprovação.</p>}
+  </section>
+</div>

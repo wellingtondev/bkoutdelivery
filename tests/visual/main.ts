@@ -1,3 +1,5 @@
+import { RouteCostService } from '../../src/app/core/route-cost.service';
+import { FeeChangeService } from '../../src/app/core/fee-change.service';
 import { Component, LOCALE_ID, signal } from '@angular/core';
 import { registerLocaleData } from '@angular/common';
 import localePt from '@angular/common/locales/pt';
@@ -26,17 +28,17 @@ const base: Delivery = {
   paid: true, status: 'WAITING', deliveryDate:today, ...destination,
 };
 const deliveries = signal<Delivery[]>([
-  { ...base, id: 'fixture-1', customerName: 'Ana · demonstração', deliveryDate:'2026-09-26',shipmentId:'old-same-time', status: 'DELIVERED', deliveredAt: new Date(now.getFullYear(), now.getMonth(), Math.max(1, now.getDate() - 1), 14).toISOString() },
-  { ...base, id: 'fixture-2', customerName: 'Bruno · demonstração', orderValue: 85.5, deliveryFee: 12, status: 'DELIVERED', deliveredAt: now.toISOString() },
-  { ...base, id: 'fixture-3', shipmentId:'fixture-afternoon', customerName: 'Diego · demonstração', paid: false, paymentMethod:'PIX' },
+  { ...base, id: 'fixture-1', customerName: 'Ana · demonstração', driverId:'fixture-driver', deliveryDate:'2026-09-26',shipmentId:'old-same-time', status: 'DELIVERED', deliveredAt: new Date(now.getFullYear(), now.getMonth(), Math.max(1, now.getDate() - 1), 14).toISOString() },
+  { ...base, id: 'fixture-2', customerName: 'Bruno · demonstração', driverId:'fixture-driver', orderValue: 85.5, deliveryFee: 12, status: 'DELIVERED', deliveredAt: now.toISOString() },
+  { ...base, id: 'fixture-3', shipmentId:'fixture-afternoon', customerName: 'Diego · demonstração', driverId:'fixture-driver', routeOrder:1, paid: false, paymentMethod:'PIX' },
 ]);
 const shipments = signal<Shipment[]>([{ id: 'fixture-shipment', date: today, time: '18:00', status: 'WAITING' },{id:'old-same-time',date:'2026-09-26',time:'18:00',status:'WAITING'},{id:'fixture-afternoon',date:today,time:'15:30',status:'WAITING'},{id:'fixture-earlier',date:today,time:'12:30',status:'WAITING'}]);
 const previewZones = {
-  config: signal<DeliveryZones|null>(null), loading: signal(false), error: signal(''),
+  config: signal<DeliveryZones|null>({schemaVersion:1,green:[{lat:-19.76,lng:-47.96},{lat:-19.73,lng:-47.96},{lat:-19.73,lng:-47.93},{lat:-19.76,lng:-47.93}],yellow:[{lat:-19.78,lng:-47.98},{lat:-19.71,lng:-47.98},{lat:-19.71,lng:-47.91},{lat:-19.78,lng:-47.91}]}), loading: signal(false), error: signal(''),
   async save(zones:DeliveryZones){const error=validateDeliveryZones(zones);if(error)throw new Error(error);this.config.set(structuredClone(zones));}
 };
 const service = {
-  shipments, deliveries, error: signal(''), loading: signal(false), driverNames:signal<Record<string,string>>({}),
+  shipments, deliveries, error: signal(''), loading: signal(false), driverNames:signal<Record<string,string>>({'fixture-driver':'Motoboy de demonstração'}),
   async updateDelivery(shipmentId:string,id:string,input:NewDelivery):Promise<void> {
     deliveries.update(items=>items.map(item=>item.shipmentId===shipmentId&&item.id===id?{...item,...input}:item));
   },
@@ -67,8 +69,8 @@ const driverDeliveries = signal<Delivery[]>([
   ...Array.from({length:10}, (_, index) => ({ ...base, id: 'driver-fixture-' + index, customerName: 'Cliente fictício ' + (index + 1), shipmentId: index < 6 ? 'fixture-shipment' : 'fixture-evening', driverId: 'fixture-driver', status: 'DELIVERED' as const, deliveredAt: now.toISOString() })),
   { ...base, id: 'other-driver', driverId: 'another-driver', status: 'DELIVERED', deliveredAt: now.toISOString() },
   { ...base, id: 'legacy-unassigned', status: 'DELIVERED', deliveredAt: now.toISOString() },
-  { ...base, id: 'driver-open', customerName: 'Entrega em aberto · teste',paid:false,paymentMethod:'CREDIT',installments:3,notes:'Tocar o interfone. Cliente de teste.',phone:'34999991234' },
-  { ...base, id: 'driver-open-two', customerName: 'Segunda parada · teste',paid:false,paymentMethod:'PIX',shipmentId:'fixture-evening' }
+  { ...base, id: 'driver-open', customerName: 'Entrega em aberto · teste',driverId:'fixture-driver',routeOrder:1,paid:false,paymentMethod:'CREDIT',installments:3,notes:'Tocar o interfone. Cliente de teste.',phone:'34999991234' },
+  { ...base, id: 'driver-open-two', customerName: 'Segunda parada · teste',driverId:'fixture-driver',routeOrder:2,paid:false,paymentMethod:'PIX',shipmentId:'fixture-evening' }
 ]);
 const driverService = {
   ...service, deliveries: driverDeliveries,
@@ -76,17 +78,28 @@ const driverService = {
   async saveRoute(ids:string[],estimates:Record<string,string|null>={}) { driverDeliveries.update(items=>items.map(item=>ids.includes(item.id)?{...item,driverId:'fixture-driver',routeOrder:ids.indexOf(item.id)+1,...(item.id in estimates?{estimatedArrival:estimates[item.id]}:{})}:item)); },
   async confirm(id:string) { driverDeliveries.update(items => items.map(item => item.id === id ? {...item, driverId:'fixture-driver', status:'DELIVERED', deliveredAt:new Date().toISOString()} : item)); }
 };
-const previewLocation = {activeDeliveryId:signal<string|null>(null),starting:signal(false),error:signal(''),lastUpdate:signal<Date|null>(null),async start(delivery:Delivery){this.activeDeliveryId.set(delivery.id);},async stop(){this.activeDeliveryId.set(null);}};
+const feePreview = {
+ async request(delivery:Delivery, proposedFee:number){
+  for(const list of [deliveries,driverDeliveries])list.update(items=>items.map(d=>d.id===delivery.id?{...d,feeChangeRequest:{id:'request-'+d.id,status:'PENDING',currentFee:d.deliveryFee,proposedFee,requestedBy:'fixture-driver',requestedAt:new Date().toISOString(),address:d.address,lat:d.lat??null,lng:d.lng??null}}:d));
+ },
+ async review(delivery:Delivery,id:string,approve:boolean){
+  for(const list of [deliveries,driverDeliveries])list.update(items=>items.map(d=>d.id===delivery.id&&d.feeChangeRequest?.id===id?{...d,deliveryFee:approve?d.feeChangeRequest.proposedFee:d.deliveryFee,feeChangeRequest:{...d.feeChangeRequest,status:approve?'APPROVED':'REJECTED'}}:d));
+ }
+};
+const pendingDemo=deliveries().find(d=>d.id==='fixture-3')!;
+void feePreview.request(pendingDemo,12);const previewLocation = {activeDeliveryId:signal<string|null>(null),starting:signal(false),error:signal(''),lastUpdate:signal<Date|null>(null),async start(delivery:Delivery){this.activeDeliveryId.set(delivery.id);},async stop(){this.activeDeliveryId.set(null);}};
 
 @Component({
   selector: 'app-root', standalone: true, imports: [RouterOutlet, RouterLink],
-  template: `<aside class="test-banner">Prévia de teste · dados fictícios · sem gravações no Firebase <nav><a routerLink="/loja">Loja</a><a routerLink="/entregador">Entregador</a><a routerLink="/track/demo">Acompanhamento</a></nav></aside><router-outlet />`,
+  template: `<aside class="test-banner">Prévia de teste · dados, zonas e distâncias fictícios · sem gravações no Firebase <nav><a routerLink="/loja">Loja</a><a routerLink="/entregador">Entregador</a><a routerLink="/track/demo">Acompanhamento</a></nav></aside><router-outlet />`,
   styles: [`.test-banner{position:relative;z-index:10000;padding:10px 16px;background:#463b12;color:#fff1ab;font:13px/1.5 system-ui;text-align:center;border-bottom:1px solid #8c7528}.test-banner nav{display:inline-flex;gap:14px;margin-left:18px}.test-banner a{color:#fff;text-decoration:underline}`],
 })
 class VisualPreviewComponent {}
 
 bootstrapApplication(VisualPreviewComponent, {
   providers: [
+    { provide: RouteCostService, useValue: { calculate: async (_deliveries:Delivery[], includeReturn:boolean) => includeReturn ? 14000 : 7000 } },
+    { provide: FeeChangeService, useValue: feePreview },
     { provide: LOCALE_ID, useValue: 'pt-BR' },
     { provide: DeliveryService, useValue: service },
     { provide: DeliveryZonesService, useValue: previewZones },

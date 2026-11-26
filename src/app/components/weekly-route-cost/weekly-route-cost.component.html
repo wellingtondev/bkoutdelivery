@@ -1,0 +1,30 @@
+<details class="weekly" open><summary class="weekly-toggle">Resumo semanal por motoboy</summary>
+ <div class="heading"><div><p class="eyebrow">COMBUSTÍVEL POR MOTOBOY</p><h2 id="weekly-cost-title">Custo estimado da semana</h2></div><div class="week-actions"><button class="mini" (click)="moveWeek(-1)" aria-label="Semana anterior de custos">←</button><button class="mini" (click)="today()">Esta semana</button><button class="mini" (click)="moveWeek(1)" aria-label="Próxima semana de custos">→</button></div></div>
+ <label class="week-picker">Selecione um dia da semana<input type="date" [ngModel]="anchor" (ngModelChange)="selectWeek($event)"></label>
+ @if(range;as week){<h3>{{week.start | date:'dd/MM/yyyy':'UTC'}} a {{week.end | date:'dd/MM/yyyy':'UTC'}}</h3>}@else{<p class="error">Selecione uma data válida.</p>}
+ <p class="muted">Entregas concluídas na semana, pelo horário de Brasília. Usamos {{consumption}} km/l e {{fuelPrice | currency:'BRL':'symbol':'1.2-2':'pt-BR'}} por litro, conforme os parâmetros acima.</p>
+ <p class="method">Estimativa por dia trabalhado: saída da loja → clientes na ordem de conclusão{{includeReturn ? ' → retorno à loja' : ''}}. Não inclui retornos intermediários para novas coletas, manutenção ou mão de obra; não é um registro do combustível efetivamente gasto.</p>
+ @if(summary.excluded){<p class="muted">{{summary.excluded}} entrega(s) sem coordenadas desconsiderada(s). Totais e médias incluem apenas entregas com coordenadas e os dias correspondentes.</p>}
+ @if(summary.missingDates){<p class="error">{{summary.missingDates}} entrega(s) concluída(s) no histórico sem data válida; não foi possível identificar a semana delas.</p>}
+ @if(summary.unassigned){<p class="error">{{summary.unassigned}} entrega(s) desta semana sem motoboy identificado ficaram fora dos totais.</p>}
+ @if(!validParameters){<p class="error">Corrija consumo e preço do combustível nos parâmetros acima.</p>}
+ @for(group of summary.groups;track group.driverId){
+  <article class="driver-week">
+   <div class="heading"><h3>{{name(group.driverId)}}</h3><span>{{group.count}} entrega(s) · {{group.days.length}} dia(s) trabalhado(s)</span></div>
+   @if(missingPoint(group)){<p class="error">Há entrega sem coordenadas. Não é possível estimar a semana inteira; nenhum trecho será tratado como zero.</p>}
+   <button class="btn" [disabled]="!validParameters || missingPoint(group) || pending()[group.driverId]" (click)="calculate(group)">{{pending()[group.driverId]?'Calculando dias da semana…':'Calcular custo da semana'}}</button>
+   @if(errors()[group.driverId]){<p role="alert" class="error">{{errors()[group.driverId]}}</p>}
+   @if(estimate(group.driverId);as total){
+    <div class="metrics" role="status">
+     <div><small>Distância estimada</small><strong>{{total.kilometers | number:'1.1-2':'pt-BR'}} km</strong></div>
+     <div><small>Combustível na semana</small><strong>{{total.liters | number:'1.2-2':'pt-BR'}} l</strong></div>
+     <div class="highlight"><small>Gasto estimado na semana</small><strong>{{total.cost | currency:'BRL':'symbol':'1.2-2':'pt-BR'}}</strong></div>
+     <div><small>Média por dia trabalhado</small><strong>{{total.cost/group.days.length | currency:'BRL':'symbol':'1.2-2':'pt-BR'}}</strong></div>
+     <div><small>Média por entrega</small><strong>{{total.cost/group.count | currency:'BRL':'symbol':'1.2-2':'pt-BR'}}</strong></div>
+     <div><small>Combustível por km</small><strong>{{total.costPerKm | currency:'BRL':'symbol':'1.2-3':'pt-BR'}}</strong></div>
+    </div>
+   }
+   <div class="days">@for(day of group.days;track day.day){<details><summary><b>{{day.day | date:'dd/MM/yyyy':'UTC'}}</b><span>{{day.deliveries.length}} entrega(s)</span>@if(dailyCost(group.driverId,day.day)!==null){<strong>{{dailyCost(group.driverId,day.day) | currency:'BRL':'symbol':'1.2-2':'pt-BR'}}</strong>}</summary><ol>@for(delivery of day.deliveries;track delivery.shipmentId+'/'+delivery.id){<li><b>{{delivery.customerName}}</b><span>{{delivery.address}}</span></li>}</ol>@if(day.tiedTimes){<p class="muted">Há confirmações no mesmo horário. A ordem entre esses clientes é aproximada.</p>}</details>}</div>
+  </article>
+ }@empty{<p class="muted">Nenhuma entrega concluída com motoboy identificado nesta semana.</p>}
+</details>
