@@ -5,11 +5,11 @@ import { Component, OnDestroy, computed, effect, signal } from '@angular/core';
 import { DeliveryZonesService } from '../../core/delivery-zones.service';
 import { DeliveryZones, deliveryFeeForPoint } from '../../core/delivery-zones';
 import { DeliveryZonesEditorComponent } from '../../components/delivery-zones-editor/delivery-zones-editor.component';
-import { recurringShipments, deliveryDay, saoPauloDay } from '../../core/shipment-calendar';
+import { recurringShipments, deliveryDay, saoPauloDay, validDeliveryDate } from '../../core/shipment-calendar';
 import { AddressAutocomplete, AddressSuggestion, addressSearchError } from '../../core/address-autocomplete';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Delivery, NewDelivery, Shipment } from '../../models/models';
 import { DeliveryService } from '../../core/delivery.service';
 import { DeliveryMapComponent } from '../../components/delivery-map/delivery-map.component';
@@ -115,7 +115,9 @@ export class StoreComponent implements OnDestroy {
     }
   });
 
-  constructor(public svc: DeliveryService, public auth: AuthService, public zonesService: DeliveryZonesService) {
+  constructor(public svc: DeliveryService, public auth: AuthService, public zonesService: DeliveryZonesService, route?:ActivatedRoute) {
+    const day=route?.snapshot.queryParamMap.get('date');const shipment=route?.snapshot.queryParamMap.get('shipment');
+    if(validDeliveryDate(day))this.selectedDate.set(day);if(shipment)this.selected.set(shipment);
     effect(() => this.refreshDeliveryFee());
   }
 

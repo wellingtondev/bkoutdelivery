@@ -1,13 +1,15 @@
+import { DeliveryService } from '../../core/delivery.service';
+import type { PaymentMethod } from '../../models/models';
 import { CrmAlertsComponent } from '../../components/crm-alerts/crm-alerts.component';
 import { CrmConversationsComponent } from '../../components/crm-conversations/crm-conversations.component';
 import { Component, OnDestroy, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { CrmService } from '../../core/crm.service';
 import { CrmCustomer, CustomerInput, SaleInput, inactiveCustomers, crmKey, customerStats, topProducts, saleOrderValue } from '../../core/crm';
-import { saoPauloDay } from '../../core/shipment-calendar';
+import { recurringShipments, saoPauloDay } from '../../core/shipment-calendar';
 import { AddressAutocomplete, AddressSuggestion, addressSearchError } from '../../core/address-autocomplete';
 
 type Tab='customers'|'sales'|'reports'|'notifications'|'whatsapp';
@@ -21,9 +23,11 @@ export class CrmComponent implements OnDestroy {
  customerOpen=false;editingId:string|undefined;manualAddress=false;flavorText='';
  customer:CustomerInput=this.emptyCustomer();
  sale:SaleInput=this.emptySale();
+ shipmentId='';deliveryDate=saoPauloDay();paid=false;paymentMethod:PaymentMethod='PIX';installments:1|2|3=1;private saleRequestId='';
+ get shipmentOptions(){return recurringShipments(this.deliveryService.shipments());}
  shareText='🐺 Blackout Delivery — Olá! Como podemos ajudar?';
  private addressApi=new AddressAutocomplete();private addressRequest?:AbortController;private addressTimer?:ReturnType<typeof setTimeout>;private destroyed=false;
- constructor(public readonly crm:CrmService,public readonly auth:AuthService){this.crm.start();}
+ constructor(public readonly crm:CrmService,public readonly auth:AuthService,public readonly deliveryService:DeliveryService,private readonly router:Router){this.crm.start();}
  private emptyCustomer():CustomerInput{return {name:'',phone:'',address:'',productType:'',favoriteFlavors:[]};}
  private emptySale():SaleInput{return {customerId:'',date:saoPauloDay(),items:[{name:'',quantity:1,unitPrice:0}],deliveryFee:0,notes:''};}
  selectTab(tab:Tab):void{this.tab=tab;this.feedback.set('');this.today=saoPauloDay();}
@@ -61,10 +65,20 @@ export class CrmComponent implements OnDestroy {
   }catch(error){this.catalogError.set(this.message(error));}finally{this.saving.set(false);}
  }
  async saveCustomer():Promise<void>{if(this.saving())return;this.saving.set(true);this.feedback.set('');try{await this.crm.saveCustomer(this.customer,this.editingId);this.cancelAddress();this.customerOpen=false;this.feedback.set('Cliente salvo com sucesso.');}catch(error){this.feedback.set(this.message(error));}finally{this.saving.set(false);}}
- startSale(customer:CrmCustomer):void{this.sale=this.emptySale();this.sale.customerId=customer.id;this.saleSearch='';this.selectTab('sales');}
+ startSale(customer:CrmCustomer):void{this.saleRequestId='';this.sale=this.emptySale();this.sale.customerId=customer.id;this.saleSearch='';this.selectTab('sales');}
  addItem():void{this.sale.items=[...this.sale.items,{name:'',quantity:1,unitPrice:0}];}
  removeItem(index:number):void{if(this.sale.items.length>1)this.sale.items=this.sale.items.filter((_,i)=>i!==index);}
- async saveSale():Promise<void>{if(this.saving())return;this.saving.set(true);this.feedback.set('');try{await this.crm.createSale(this.sale);this.sale=this.emptySale();this.saleSearch='';this.feedback.set('Venda registrada. O histórico do cliente foi atualizado.');}catch(error){this.feedback.set(this.message(error));}finally{this.saving.set(false);}}
+ async saveSale():Promise<void>{
+  if(this.saving())return;this.saving.set(true);this.feedback.set('');
+  try{
+   this.saleRequestId ||= crypto.randomUUID();
+   const result=await this.crm.createSaleWithDelivery(this.sale,{shipmentId:this.shipmentId,deliveryDate:this.deliveryDate,paid:this.paid,paymentMethod:this.paymentMethod,installments:this.installments},this.saleRequestId);
+   this.sale=this.emptySale();this.saleSearch='';this.saleRequestId='';
+   this.feedback.set('Venda e entrega registradas na remessa selecionada.');
+   try{await this.router.navigate(['/loja'],{queryParams:{date:result.deliveryDate,shipment:result.shipmentId}});}catch{this.feedback.set('Venda e entrega salvas. Abra o painel da loja para consultar a remessa.');}
+  }catch(error){this.feedback.set(this.message(error));}finally{this.saving.set(false);}
+ }
+
  setManualAddress(value:boolean):void{this.manualAddress=value;this.cancelAddress();this.addressStatus.set(value?'Informe rua, número, bairro e cidade.':'Digite o endereço e selecione uma sugestão do Google.');}
  addressChanged(value:string):void{this.customer.address=value;delete this.customer.lat;delete this.customer.lng;this.cancelAddress();this.addressStatus.set('');if(this.manualAddress||value.trim().length<3)return;this.addressTimer=setTimeout(()=>{void this.searchAddress(value);},450);}
  private cancelAddress():void{if(this.addressTimer)clearTimeout(this.addressTimer);this.addressTimer=undefined;this.addressRequest?.abort();this.addressRequest=undefined;this.suggestions.set([]);this.addressApi.reset();}

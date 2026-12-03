@@ -31,7 +31,7 @@ service cloud.firestore {
       allow read: if role('STORE');
       allow create: if role('STORE')
         && request.resource.data.keys().hasAll(['customerId','date','items','deliveryFee','orderValue','notes','createdAt'])
-        && request.resource.data.keys().hasOnly(['customerId','date','items','deliveryFee','orderValue','notes','createdAt'])
+        && request.resource.data.keys().hasOnly(['customerId','date','items','deliveryFee','orderValue','notes','createdAt','shipmentId','deliveryDate','deliveryId'])
         && crmText(request.resource.data.customerId,128)
         && exists(/databases/$(database)/documents/crmCustomers/$(request.resource.data.customerId))
         && request.resource.data.date is string && request.resource.data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')

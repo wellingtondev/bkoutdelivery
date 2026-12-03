@@ -1,3 +1,6 @@
+import { normalizePayment } from './payment';
+import { saoPauloDay, validDeliveryDate } from './shipment-calendar';
+import type { PaymentMethod } from '../models/models';
 import { Injectable, signal } from '@angular/core';
 import { onAuthStateChanged } from 'firebase/auth';
 import { collection, doc, getDoc, onSnapshot, runTransaction, Transaction } from 'firebase/firestore';
@@ -65,6 +68,45 @@ export class CrmService {
   if(typeof name!=='string'||!name.trim()||name.trim().length>160)throw new Error('Informe um tipo de produto de até 160 caracteres.');
   const uid=this.uid(),clean=name.trim().replace(/\s+/g,' '),ref=doc(db,'crmProductTypes',encodeURIComponent(crmKey(clean)));
   await runTransaction(db,async transaction=>{await this.requireStore(transaction,uid);this.checkSession(uid);transaction.set(ref,{name:clean});});
+ }
+ async createSaleWithDelivery(input:SaleInput,selection:{shipmentId:string;deliveryDate:string;paid:boolean;paymentMethod?:PaymentMethod;installments?:1|2|3},requestId:string):Promise<{shipmentId:string;deliveryDate:string;deliveryId:string}>{
+  const data=normalizeSale(input),uid=this.uid();
+  if(!/^[a-zA-Z0-9-]{16,80}$/.test(requestId))throw new Error('Identificador da venda inválido.');
+  if(!selection.shipmentId||selection.shipmentId.includes('/'))throw new Error('Selecione uma remessa.');
+  if(!validDeliveryDate(selection.deliveryDate)||selection.deliveryDate<saoPauloDay())throw new Error('Selecione hoje ou uma data futura para a entrega.');
+  const payment=normalizePayment({...data,...selection});
+  const saleRef=doc(db,'crmSales',requestId),deliveryId='crm-'+requestId;
+  const trackingCode=crypto.randomUUID();
+  return runTransaction(db,async transaction=>{
+   await this.requireStore(transaction,uid);
+   const existing=await transaction.get(saleRef);
+   if(existing.exists()){
+    const saved=existing.data();if(!saved['deliveryId']||!saved['shipmentId'])throw new Error('Esta venda já foi registrada sem entrega.');
+    this.checkSession(uid);return {shipmentId:saved['shipmentId'],deliveryDate:saved['deliveryDate'],deliveryId:saved['deliveryId']};
+   }
+   const customerDoc=await transaction.get(doc(db,'crmCustomers',data.customerId));
+   const shipment=await transaction.get(doc(db,'shipments',selection.shipmentId));
+   if(!customerDoc.exists())throw new Error('Selecione um cliente cadastrado.');
+   if(!shipment.exists())throw new Error('A remessa selecionada não existe mais.');
+   const customer=normalizeCustomer(customerDoc.data() as CustomerInput);
+   const hasPoint=customer.lat!==undefined&&customer.lng!==undefined;
+   const product=data.items.map(item=>`${item.quantity} × ${item.name} — R$ ${item.unitPrice.toFixed(2).replace('.',',')} cada`).join('\n');
+   this.checkSession(uid);const createdAt=new Date().toISOString();
+   const link={shipmentId:selection.shipmentId,deliveryDate:selection.deliveryDate,deliveryId};
+   transaction.set(saleRef,{...data,...link,createdAt});
+   transaction.set(doc(db,'shipments',selection.shipmentId,'deliveries',deliveryId),{
+    shipmentId:selection.shipmentId,deliveryDate:selection.deliveryDate,trackingCode,trackingToken:trackingCode,
+    customerName:customer.name,phone:customer.phone,address:customer.address,
+    ...(hasPoint?{lat:customer.lat,lng:customer.lng}:{}),manualEntry:true,
+    product,orderValue:data.orderValue,deliveryFee:data.deliveryFee,paid:selection.paid,...payment,
+    status:'WAITING',createdAt,crmSaleId:requestId,crmCustomerId:data.customerId
+   });
+   transaction.set(doc(db,'tracking',trackingCode),{
+    trackingCode,shipmentId:selection.shipmentId,deliveryId,customerName:customer.name,product,
+    orderValue:data.orderValue,paid:selection.paid,status:'WAITING',createdAt,trackingActive:false,
+    ...(hasPoint?{destination:{lat:customer.lat,lng:customer.lng}}:{})
+   });return link;
+  });
  }
  async createSale(input:SaleInput):Promise<void>{
   const data=normalizeSale(input),uid=this.uid(),ref=doc(collection(db,'crmSales'));

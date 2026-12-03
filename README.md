@@ -205,3 +205,8 @@ O **Custo estimado da semana** permite selecionar uma semana (segunda a domingo)
 ## CRM da loja
 Acesse **CRM** no painel ou `/loja/crm`. Cadastro de clientes, preferências, vendas com itens manuais, ranking e inatividade (>15 dias) usam coleções próprias, separadas das remessas. O valor do pedido é a soma dos itens; frete fica separado. Clientes sem vendas não recebem uma última compra fictícia. Somente STORE ativo tem acesso. Publique as novas `firestore.rules` junto do aplicativo.
 WhatsApp: atalhos abrem uma conversa ou o seletor de contato/grupo, sem envio automático. O webhook opcional e o contador de espera precisam de configuração Meta/Coexistence. Veja [ativação e limitações](docs/CRM-WHATSAPP.md). Não houve implantação durante esta implementação.
+
+
+### Venda do CRM com entrega na remessa
+Ao registrar uma venda, selecione cliente cadastrado, remessa diária, dia da entrega e pagamento. O sistema copia nome, telefone, endereço/coordenadas, itens e observações para uma entrega aguardando atendimento. A taxa combinada no CRM é preservada, inclusive para endereço manual sem coordenadas. Venda, entrega e tracking são gravados em uma única transação; novas tentativas do mesmo formulário reutilizam o identificador para evitar duplicidade. Depois de salvar, o painel da loja abre na data e remessa selecionadas.
+Publique o `firestore.rules` atualizado antes de utilizar em produção: `crmSales` passa a aceitar os campos de vínculo shipmentId, deliveryDate e deliveryId. Não é necessária migração das vendas antigas.

@@ -14,3 +14,10 @@ Limitações: nenhum Firebase emulator ou evento WhatsApp real; Google Places re
 
 ## Incremento: aviso de sete dias (03/12/2026)
 Origem: usuário pediu sininho no CRM e painel da loja, exemplo Gabriela há7dias. Regra interpretada como >=7 dias, substitui >15 anterior. Componente compartilhado somente nos dois headers; badge e lista por nome/dias, atualiza via snapshot e data local a cada minuto. Sem histórico não gera aviso; nova compra retira aviso. Serviço usa contagem de consumidores para não interromper listeners ao navegar entre CRM/painel. Testes acrescentados para limite7, nova compra e lifecycle compartilhado. Validação técnica em execução; nenhuma regra Firestore nova necessária.
+
+
+## Incremento: venda integrada à remessa — 03/12/2026
+Solicitação: selecionar remessa ao lançar venda e criar entrega preenchida com o cliente do CRM, redirecionando à remessa.
+Implementado: transação única CRM/entrega/tracking, chave idempotente por formulário, cópia do cadastro e pagamento, taxa manual preservada e navegação por data/remessa. Endereço manual sem coordenadas continua permitido. Regras locais aceitam os vínculos novos; publicação não executada.
+Validação focal: 15 testes CRM passaram, incluindo gravação conjunta, ausência de gravações com remessa inexistente, repetição idempotente, endereço manual e redirecionamento. Build de produção aprovado. Revisão independente e validação de regras no emulador continuam pendentes conforme limitações anteriores do ciclo.
+Validação final do incremento: 238 testes passaram; build de produção aprovado.

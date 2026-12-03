@@ -105,6 +105,7 @@ const crmPreview={customers:crmCustomers,sales:crmSales,productTypes:signal(['Ca
  async saveCustomer(input:any,id?:string){crmCustomers.update(items=>id?items.map(c=>c.id===id?{...c,...input}:c):[...items,{...input,id:'demo-'+Date.now(),createdAt:new Date().toISOString()}]);},
  async addProductType(name:string){this.productTypes.update(items=>[...new Set([...items,name.trim()])]);},
  async addFlavor(name:string){this.flavors.update(items=>[...new Set([...items,name.trim()])]);},
+ async createSaleWithDelivery(input:any,selection:any,id:string){const c=crmCustomers().find(c=>c.id===input.customerId)!;const orderValue=saleOrderValue(input.items);crmSales.update(items=>[...items,{...input,id,createdAt:new Date().toISOString(),orderValue}]);deliveries.update(items=>[...items,{...base,...selection,id:"crm-"+id,customerName:c.name,phone:c.phone,address:c.address,lat:c.lat,lng:c.lng,manualEntry:true,product:input.items.map((i:any)=>`${i.quantity} × ${i.name}`).join("\n"),orderValue,deliveryFee:input.deliveryFee,notes:input.notes,status:"WAITING"}]);return {...selection,deliveryId:"crm-"+id};},
  async createSale(input:any){crmSales.update(items=>[...items,{...input,id:'sale-'+Date.now(),createdAt:new Date().toISOString(),orderValue:saleOrderValue(input.items)}]);}
 };
 
