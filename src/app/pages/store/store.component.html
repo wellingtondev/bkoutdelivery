@@ -2,7 +2,7 @@
 <main class="wrap">
   <div class="hero">
     <div><p class="eyebrow">PAINEL DA LOJA</p><h1>Remessas e entregas</h1><p class="muted">Organize as remessas e acompanhe o andamento.</p></div>
-    <div class="store-actions">      <button type="button" class="btn secondary fit" [disabled]="svc.loading() || !!svc.error()" (click)="showFeeApprovals.set(true)">Valores de entrega @if(pendingFeeCount()){<span class="pill">{{pendingFeeCount()}} pendente(s)</span>}</button>
+    <div class="store-actions"><a class="btn secondary fit" routerLink="/loja/crm">🐺 CRM</a>      <button type="button" class="btn secondary fit" [disabled]="svc.loading() || !!svc.error()" (click)="showFeeApprovals.set(true)">Valores de entrega @if(pendingFeeCount()){<span class="pill">{{pendingFeeCount()}} pendente(s)</span>}</button>
       <button type="button" class="btn secondary fit" [disabled]="svc.loading() || !!svc.error()" (click)="showCustomers.set(true)">🐺 Clientes</button>
       <button type="button" class="btn secondary fit" [disabled]="zonesService.loading()" (click)="openZones()">Zonas de entrega</button>
       <button class="btn secondary fit" (click)="openShipment()">+ Novo horário</button>
@@ -72,7 +72,7 @@
       @if(selection.action==='paid'){<p>Confirma o pagamento do pedido e da taxa de entrega? O entregador passará a ver esta entrega como paga, sem valor a cobrar.</p>}
       @else{<p>A entrega será removida da remessa, do histórico e dos totais. O link do cliente deixará de funcionar. Esta ação não pode ser desfeita.</p>}
       @if(actionError()){<p role="alert" class="feedback">{{actionError()}}</p>}
-      <div class="store-actions"><button class="btn secondary" [disabled]="actionPending()" (click)="deliveryAction.set(null)">Cancelar</button><button class="btn" [disabled]="actionPending()" (click)="confirmAction()">{{actionPending()?'Processando…':selection.action==='paid'?'Confirmar como pago':'Excluir definitivamente'}}</button></div>
+      <div class="store-actions"><a class="btn secondary fit" routerLink="/loja/crm">🐺 CRM</a><button class="btn secondary" [disabled]="actionPending()" (click)="deliveryAction.set(null)">Cancelar</button><button class="btn" [disabled]="actionPending()" (click)="confirmAction()">{{actionPending()?'Processando…':selection.action==='paid'?'Confirmar como pago':'Excluir definitivamente'}}</button></div>
     </section></div>
   }
   @if (showShipment()) {
@@ -135,7 +135,7 @@
         <label>Observação para o entregador<textarea name="notes" [(ngModel)]="form.notes" maxlength="500" rows="3" placeholder="Ex.: chamar no portão azul, levar troco para R$ 200."></textarea></label>
         <small class="muted">{{form.notes?.length || 0}}/500 · Visível para a loja e o entregador.</small>
         @if (error()) { <p class="feedback" role="alert">{{error()}}</p> }
-        <div class="store-actions"><button type="button" class="btn secondary" [disabled]="saving()" (click)="closeDelivery()">Cancelar</button><button class="btn" [disabled]="saving() || deliveryFormRef.invalid || (!manualEntry() && !preserveFee() && !destination()) || !feeReady()">{{saving() ? 'Salvando...' : editing() ? 'Salvar alterações' : 'Criar entrega e tracking'}}</button></div>
+        <div class="store-actions"><a class="btn secondary fit" routerLink="/loja/crm">🐺 CRM</a><button type="button" class="btn secondary" [disabled]="saving()" (click)="closeDelivery()">Cancelar</button><button class="btn" [disabled]="saving() || deliveryFormRef.invalid || (!manualEntry() && !preserveFee() && !destination()) || !feeReady()">{{saving() ? 'Salvando...' : editing() ? 'Salvar alterações' : 'Criar entrega e tracking'}}</button></div>
       </form>
     </div>
   }

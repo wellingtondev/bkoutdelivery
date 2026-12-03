@@ -28,3 +28,16 @@ exports.cleanupExpiredDeliveries = onSchedule({
     throw error;
   }
 });
+
+// Optional CRM integration. Secrets are configured only on the server.
+const { onRequest } = require('firebase-functions/v2/https');
+const { defineSecret, defineString } = require('firebase-functions/params');
+const { createWebhook, firestorePersistence } = require('./crm-whatsapp.cjs');
+const crmWaSecret=defineSecret('CRM_WHATSAPP_APP_SECRET');
+const crmWaVerify=defineSecret('CRM_WHATSAPP_VERIFY_TOKEN');
+const crmWaAccount=defineString('CRM_WHATSAPP_ACCOUNT_ID',{default:''});
+const crmWaPhone=defineString('CRM_WHATSAPP_PHONE_NUMBER_ID',{default:''});
+exports.crmWhatsAppWebhook=onRequest({region:'southamerica-east1',secrets:[crmWaSecret,crmWaVerify],maxInstances:3,timeoutSeconds:60},createWebhook({
+ getConfig:()=>({appSecret:crmWaSecret.value(),verifyToken:crmWaVerify.value(),accountId:crmWaAccount.value(),phoneNumberId:crmWaPhone.value()}),
+ persist:event=>firestorePersistence(getFirestore())(event)
+}));

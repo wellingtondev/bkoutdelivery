@@ -1,0 +1,36 @@
+import { validDeliveryDate, saoPauloDay } from './shipment-calendar';
+export interface CrmCustomer {id:string;name:string;phone:string;address:string;productType:string;favoriteFlavors:string[];lat?:number;lng?:number;createdAt:string;}
+export type CustomerInput=Omit<CrmCustomer,'id'|'createdAt'>;
+export interface CrmSaleItem {name:string;quantity:number;unitPrice:number;}
+export interface CrmSale {id:string;customerId:string;date:string;items:CrmSaleItem[];deliveryFee:number;orderValue:number;notes:string;createdAt:string;}
+export type SaleInput=Omit<CrmSale,'id'|'createdAt'|'orderValue'>;
+export const crmKey=(name:string):string=>name.trim().replace(/\s+/g,' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
+function text(value:unknown,max:number,label:string,required=true):string {if(typeof value!=='string'||value.trim().length>max||(required&&!value.trim()))throw new Error(`${label} inválido.`);return value.trim();}
+function money(value:number):number {if(!Number.isFinite(value)||value<0||value>10000000)throw new Error('Informe um valor válido entre zero e R$ 10.000.000.');return Math.round((value+Number.EPSILON)*100)/100;}
+export function normalizedItems(items:CrmSaleItem[]):CrmSaleItem[]{if(!Array.isArray(items)||!items.length||items.length>100)throw new Error('Informe de 1 a 100 itens.');return items.map(item=>{if(!Number.isInteger(item.quantity)||item.quantity<1||item.quantity>10000)throw new Error('A quantidade deve ser um número inteiro entre 1 e 10000.');return {name:text(item.name,160,'Nome do item'),quantity:item.quantity,unitPrice:money(item.unitPrice)};});}
+export function saleOrderValue(items:CrmSaleItem[]):number {const cents=normalizedItems(items).reduce((sum,item)=>sum+Math.round(item.unitPrice*100)*item.quantity,0);return money(cents/100);}
+export function normalizeCustomer(input:CustomerInput):CustomerInput{
+ const phone=text(input.phone,30,'Telefone').replace(/\D/g,'');if(phone.length<10||phone.length>15)throw new Error('Informe o telefone com DDD.');
+ if(!Array.isArray(input.favoriteFlavors)||input.favoriteFlavors.length>30)throw new Error('Informe até 30 sabores.');
+ const flavors=new Map<string,string>();for(const value of input.favoriteFlavors){const flavor=text(value,80,'Sabor');flavors.set(crmKey(flavor),flavor);}
+ const result:CustomerInput={name:text(input.name,160,'Nome'),phone,address:text(input.address,500,'Endereço'),productType:text(input.productType,160,'Tipo de produto',false),favoriteFlavors:[...flavors.values()]};
+ if(input.lat!==undefined||input.lng!==undefined){if(!Number.isFinite(input.lat)||!Number.isFinite(input.lng)||Math.abs(input.lat!)>90||Math.abs(input.lng!)>180)throw new Error('Coordenadas inválidas.');result.lat=input.lat;result.lng=input.lng;}return result;
+}
+export function normalizeSale(input:SaleInput,today=saoPauloDay()):SaleInput&{orderValue:number}{
+ const customerId=text(input.customerId,128,'Cliente');if(customerId.includes('/'))throw new Error('Cliente inválido.');
+ if(!validDeliveryDate(input.date)||input.date>today)throw new Error('Informe uma data válida que não seja futura.');
+ const items=normalizedItems(input.items);return {customerId,date:input.date,items,deliveryFee:money(input.deliveryFee),orderValue:saleOrderValue(items),notes:text(input.notes,2000,'Observação',false)};
+}
+export function customerStats(customerId:string,sales:CrmSale[],month:string,today=saoPauloDay()){
+ const own=sales.filter(s=>s.customerId===customerId&&validDeliveryDate(s.date)&&s.date<=today);
+ const lastPurchase=own.reduce<string|null>((last,s)=>!last||s.date>last?s.date:last,null);
+ const selected=own.filter(s=>s.date.slice(0,7)===month);
+ const sum=(field:'orderValue'|'deliveryFee')=>selected.reduce((total,s)=>total+(Number.isFinite(s[field])?Math.round(s[field]*100):0),0)/100;
+ return {lastPurchase,daysSincePurchase:lastPurchase?Math.floor((Date.parse(today+'T12:00:00Z')-Date.parse(lastPurchase+'T12:00:00Z'))/86400000):null,monthOrderValue:sum('orderValue'),monthDeliveryFee:sum('deliveryFee')};
+}
+export function inactiveCustomers(customers:CrmCustomer[],sales:CrmSale[],today=saoPauloDay()):CrmCustomer[]{return customers.filter(c=>{const days=customerStats(c.id,sales,today.slice(0,7),today).daysSincePurchase;return days!==null&&days>15;}).sort((a,b)=>customerStats(b.id,sales,today.slice(0,7),today).daysSincePurchase!-customerStats(a.id,sales,today.slice(0,7),today).daysSincePurchase!);}
+export function topProducts(sales:CrmSale[],month:string):{name:string;quantity:number;revenue:number}[]{
+ const groups=new Map<string,{name:string;quantity:number;revenue:number}>();
+ for(const sale of sales.filter(s=>validDeliveryDate(s.date)&&s.date.slice(0,7)===month))for(const item of sale.items){if(!item.name?.trim()||!Number.isFinite(item.quantity)||!Number.isFinite(item.unitPrice))continue;const key=crmKey(item.name),row=groups.get(key)??{name:item.name.trim(),quantity:0,revenue:0};row.quantity+=item.quantity;row.revenue+=Math.round(item.unitPrice*100)*item.quantity;groups.set(key,row);}
+ return [...groups.values()].map(row=>({...row,revenue:row.revenue/100})).sort((a,b)=>b.quantity-a.quantity||b.revenue-a.revenue||a.name.localeCompare(b.name));
+}

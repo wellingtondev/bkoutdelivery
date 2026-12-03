@@ -1,0 +1,75 @@
+import { CrmConversationsComponent } from '../../components/crm-conversations/crm-conversations.component';
+import { Component, OnDestroy, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { AuthService } from '../../core/auth.service';
+import { CrmService } from '../../core/crm.service';
+import { CrmCustomer, CustomerInput, SaleInput, crmKey, customerStats, topProducts, saleOrderValue } from '../../core/crm';
+import { saoPauloDay } from '../../core/shipment-calendar';
+import { AddressAutocomplete, AddressSuggestion, addressSearchError } from '../../core/address-autocomplete';
+
+type Tab='customers'|'sales'|'reports'|'notifications'|'whatsapp';
+@Component({standalone:true,imports:[CommonModule,FormsModule,RouterLink,CrmConversationsComponent],templateUrl:'./crm.component.html',styleUrl:'./crm.component.css'})
+export class CrmComponent implements OnDestroy {
+ readonly tabs:{id:Tab;label:string;icon:string}[]=[{id:'customers',label:'Clientes',icon:'◉'},{id:'sales',label:'Vendas',icon:'＋'},{id:'reports',label:'Relatórios',icon:'▥'},{id:'notifications',label:'Notificações',icon:'◷'},{id:'whatsapp',label:'WhatsApp',icon:'↗'}];
+ tab:Tab='customers';
+ today=saoPauloDay();month=this.today.slice(0,7);search='';saleSearch='';
+ readonly feedback=signal('');readonly saving=signal(false);
+ readonly addressStatus=signal('');readonly suggestions=signal<AddressSuggestion[]>([]);
+ customerOpen=false;editingId:string|undefined;manualAddress=false;flavorText='';
+ customer:CustomerInput=this.emptyCustomer();
+ sale:SaleInput=this.emptySale();
+ shareText='🐺 Blackout Delivery — Olá! Como podemos ajudar?';
+ private addressApi=new AddressAutocomplete();private addressRequest?:AbortController;private addressTimer?:ReturnType<typeof setTimeout>;private destroyed=false;
+ constructor(public readonly crm:CrmService,public readonly auth:AuthService){this.crm.start();}
+ private emptyCustomer():CustomerInput{return {name:'',phone:'',address:'',productType:'',favoriteFlavors:[]};}
+ private emptySale():SaleInput{return {customerId:'',date:saoPauloDay(),items:[{name:'',quantity:1,unitPrice:0}],deliveryFee:0,notes:''};}
+ selectTab(tab:Tab):void{this.tab=tab;this.feedback.set('');this.today=saoPauloDay();}
+ get customers(){const q=this.search.trim().toLocaleLowerCase('pt-BR');return this.crm.customers().filter(c=>!q||[c.name,c.phone,c.productType,c.address].some(v=>v.toLocaleLowerCase('pt-BR').includes(q)));}
+ get saleCustomers(){const q=this.saleSearch.trim().toLocaleLowerCase('pt-BR');return this.crm.customers().filter(c=>!q||c.id===this.sale.customerId||c.name.toLocaleLowerCase('pt-BR').includes(q)||c.phone.includes(q));}
+ get monthSales(){return this.crm.sales().filter(s=>s.date.slice(0,7)===this.month).sort((a,b)=>b.date.localeCompare(a.date));}
+ get monthlyOrders(){return this.monthSales.reduce((sum,s)=>sum+Math.round(s.orderValue*100),0)/100;}
+ get monthlyFees(){return this.monthSales.reduce((sum,s)=>sum+Math.round(s.deliveryFee*100),0)/100;}
+ get ranking(){return topProducts(this.crm.sales(),this.month);}
+ stats(id:string){return customerStats(id,this.crm.sales(),this.month,this.today);}
+ get inactive(){return this.crm.customers().filter(c=>(this.stats(c.id).daysSincePurchase??0)>15).sort((a,b)=>(this.stats(b.id).daysSincePurchase??0)-(this.stats(a.id).daysSincePurchase??0));}
+ get neverPurchased(){return this.crm.customers().filter(c=>!this.stats(c.id).lastPurchase);}
+ get orderTotal(){try{return saleOrderValue(this.sale.items);}catch{return null;}}
+ get saleTotal(){const value=this.orderTotal;return value===null||!Number.isFinite(this.sale.deliveryFee)||this.sale.deliveryFee<0?null:(Math.round(value*100)+Math.round(this.sale.deliveryFee*100))/100;}
+ get shareUrl(){return 'https://wa.me/?text='+encodeURIComponent(this.shareText);}
+ customerName(id:string){return this.crm.customers().find(c=>c.id===id)?.name??'Cliente não disponível';}
+ newCustomer():void{this.cancelAddress();this.editingId=undefined;this.customer=this.emptyCustomer();this.manualAddress=false;this.flavorText='';this.customerOpen=true;this.feedback.set('');this.addressStatus.set('');}
+ editCustomer(c:CrmCustomer):void{this.cancelAddress();this.editingId=c.id;this.customer={name:c.name,phone:c.phone,address:c.address,productType:c.productType,favoriteFlavors:[...c.favoriteFlavors],...(c.lat!==undefined&&c.lng!==undefined?{lat:c.lat,lng:c.lng}:{})};this.manualAddress=c.lat===undefined;this.customerOpen=true;this.flavorText='';this.feedback.set('');this.addressStatus.set('');}
+ closeCustomer():void{if(this.saving())return;this.cancelAddress();this.customerOpen=false;}
+ toggleFlavor(name:string):void{this.customer.favoriteFlavors=this.customer.favoriteFlavors.includes(name)?this.customer.favoriteFlavors.filter(v=>v!==name):[...this.customer.favoriteFlavors,name];}
+ catalogKind:'type'|'flavor'='type';catalogName='';readonly catalogError=signal('');
+ get productTypes(){return [...new Set([...this.crm.productTypes(),...this.crm.customers().map(c=>c.productType),this.customer.productType].filter(Boolean))].sort((a,b)=>a.localeCompare(b));}
+ get flavorOptions(){return [...new Set([...this.crm.flavors(),...this.customer.favoriteFlavors])].sort((a,b)=>a.localeCompare(b));}
+ openCatalog(kind:'type'|'flavor',dialog:HTMLDialogElement):void{if(this.saving())return;this.catalogKind=kind;this.catalogName='';this.catalogError.set('');dialog.showModal();}
+ closeCatalog(dialog:HTMLDialogElement):void{if(!this.saving())dialog.close();}
+ async saveCatalog(dialog:HTMLDialogElement):Promise<void>{
+  const name=this.catalogName.trim().replace(/\s+/g,' ');if(!name||this.saving())return;
+  const kind=this.catalogKind,options=kind==='type'?this.productTypes:this.flavorOptions;
+  const existing=options.find(value=>crmKey(value)===crmKey(name));const selected=existing||name;
+  this.saving.set(true);this.catalogError.set('');
+  try{
+   if(kind==='type'){await this.crm.addProductType(selected);this.customer.productType=selected;}
+   else{await this.crm.addFlavor(selected);if(!this.customer.favoriteFlavors.some(v=>crmKey(v)===crmKey(selected)))this.customer.favoriteFlavors=[...this.customer.favoriteFlavors,selected];}
+   dialog.close();this.catalogName='';
+  }catch(error){this.catalogError.set(this.message(error));}finally{this.saving.set(false);}
+ }
+ async saveCustomer():Promise<void>{if(this.saving())return;this.saving.set(true);this.feedback.set('');try{await this.crm.saveCustomer(this.customer,this.editingId);this.cancelAddress();this.customerOpen=false;this.feedback.set('Cliente salvo com sucesso.');}catch(error){this.feedback.set(this.message(error));}finally{this.saving.set(false);}}
+ startSale(customer:CrmCustomer):void{this.sale=this.emptySale();this.sale.customerId=customer.id;this.saleSearch='';this.selectTab('sales');}
+ addItem():void{this.sale.items=[...this.sale.items,{name:'',quantity:1,unitPrice:0}];}
+ removeItem(index:number):void{if(this.sale.items.length>1)this.sale.items=this.sale.items.filter((_,i)=>i!==index);}
+ async saveSale():Promise<void>{if(this.saving())return;this.saving.set(true);this.feedback.set('');try{await this.crm.createSale(this.sale);this.sale=this.emptySale();this.saleSearch='';this.feedback.set('Venda registrada. O histórico do cliente foi atualizado.');}catch(error){this.feedback.set(this.message(error));}finally{this.saving.set(false);}}
+ setManualAddress(value:boolean):void{this.manualAddress=value;this.cancelAddress();this.addressStatus.set(value?'Informe rua, número, bairro e cidade.':'Digite o endereço e selecione uma sugestão do Google.');}
+ addressChanged(value:string):void{this.customer.address=value;delete this.customer.lat;delete this.customer.lng;this.cancelAddress();this.addressStatus.set('');if(this.manualAddress||value.trim().length<3)return;this.addressTimer=setTimeout(()=>{void this.searchAddress(value);},450);}
+ private cancelAddress():void{if(this.addressTimer)clearTimeout(this.addressTimer);this.addressTimer=undefined;this.addressRequest?.abort();this.addressRequest=undefined;this.suggestions.set([]);this.addressApi.reset();}
+ private async searchAddress(value:string):Promise<void>{const request=new AbortController();this.addressRequest=request;this.addressStatus.set('Buscando no Google Maps…');try{const suggestions=await this.addressApi.suggest(value,request.signal);if(this.destroyed||request.signal.aborted||this.addressRequest!==request)return;this.suggestions.set(suggestions);this.addressStatus.set(suggestions.length?'Selecione o endereço abaixo.':'Nenhum endereço encontrado. Você pode usar o cadastro manual.');}catch(error){if(!request.signal.aborted&&!this.destroyed)this.addressStatus.set(addressSearchError(error));}}
+ async chooseAddress(suggestion:AddressSuggestion):Promise<void>{this.addressRequest?.abort();const request=new AbortController();this.addressRequest=request;this.suggestions.set([]);this.addressStatus.set('Confirmando endereço…');try{const point=await this.addressApi.select(suggestion,request.signal);if(this.destroyed||request.signal.aborted||this.addressRequest!==request)return;this.customer.address=point.label;this.customer.lat=point.lat;this.customer.lng=point.lng;this.addressStatus.set('Endereço localizado pelo Google Maps.');}catch(error){if(!request.signal.aborted&&!this.destroyed)this.addressStatus.set(addressSearchError(error));}}
+ whatsapp(phone:string,message='Olá! Aqui é a Blackout Delivery 🐺. Como podemos ajudar?'):string|null{let number=phone.replace(/\D/g,'');if(number.length===10||number.length===11)number='55'+number;if(!/^55[1-9]\d\d{8,9}$/.test(number))return null;return 'https://wa.me/'+number+'?text='+encodeURIComponent(message);}
+ private message(error:unknown):string{return error instanceof Error?error.message:'Não foi possível salvar. Tente novamente.';}
+ ngOnDestroy():void{this.destroyed=true;this.cancelAddress();this.crm.stop();}
+}

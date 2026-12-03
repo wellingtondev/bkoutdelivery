@@ -1,0 +1,2 @@
+# Contexto SIM
+Cycle ID uaidriver-mobile-20261106. Usuario confirmou oferta individual e reserva no aceite. Produto novo separado, com lojistas e motoboys aprovados pelo master, mapa de retirada sem destinos publicos, oferta pendente e valor acordado. Sem mapa de clientes, zonas tarifarias ou pagamentos processados pelo app. Imagem apenas referencia visual. Rastreabilidade no plano-mestre; vault ausente, consolidacao local parcial, sem promocao AS-IS.

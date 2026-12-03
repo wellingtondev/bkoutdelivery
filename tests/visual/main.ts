@@ -1,3 +1,6 @@
+import { CrmComponent } from '../../src/app/pages/crm/crm.component';
+import { CrmService } from '../../src/app/core/crm.service';
+import { saleOrderValue, CrmCustomer, CrmSale } from '../../src/app/core/crm';
 import { RouteCostService } from '../../src/app/core/route-cost.service';
 import { FeeChangeService } from '../../src/app/core/fee-change.service';
 import { Component, LOCALE_ID, signal } from '@angular/core';
@@ -89,6 +92,22 @@ const feePreview = {
 const pendingDemo=deliveries().find(d=>d.id==='fixture-3')!;
 void feePreview.request(pendingDemo,12);const previewLocation = {activeDeliveryId:signal<string|null>(null),starting:signal(false),error:signal(''),lastUpdate:signal<Date|null>(null),async start(delivery:Delivery){this.activeDeliveryId.set(delivery.id);},async stop(){this.activeDeliveryId.set(null);}};
 
+
+const crmCustomers=signal<CrmCustomer[]>([
+ {id:'crm-demo-1',name:'Ana · demonstração',phone:'34999990001',address:'Praça Rui Barbosa, Uberaba — MG (teste)',productType:'Café',favoriteFlavors:['Baunilha'],createdAt:now.toISOString(),...destination},
+ {id:'crm-demo-2',name:'Bruno · demonstração',phone:'34999990002',address:'Uberaba — MG (teste)',productType:'Bebidas',favoriteFlavors:['Chocolate'],createdAt:now.toISOString()}
+]);
+const crmOldDate=new Date(Date.now()-20*86400000).toISOString().slice(0,10);
+const crmSales=signal<CrmSale[]>([
+ {id:'crm-sale-demo',customerId:'crm-demo-1',date:crmOldDate,items:[{name:'Café especial',quantity:2,unitPrice:25}],orderValue:50,deliveryFee:10,notes:'Venda fictícia',createdAt:now.toISOString()}
+]);
+const crmPreview={customers:crmCustomers,sales:crmSales,productTypes:signal(['Café','Bebidas']),flavors:signal(['Baunilha','Chocolate']),loading:signal(false),error:signal(''),start(){},stop(){},
+ async saveCustomer(input:any,id?:string){crmCustomers.update(items=>id?items.map(c=>c.id===id?{...c,...input}:c):[...items,{...input,id:'demo-'+Date.now(),createdAt:new Date().toISOString()}]);},
+ async addProductType(name:string){this.productTypes.update(items=>[...new Set([...items,name.trim()])]);},
+ async addFlavor(name:string){this.flavors.update(items=>[...new Set([...items,name.trim()])]);},
+ async createSale(input:any){crmSales.update(items=>[...items,{...input,id:'sale-'+Date.now(),createdAt:new Date().toISOString(),orderValue:saleOrderValue(input.items)}]);}
+};
+
 @Component({
   selector: 'app-root', standalone: true, imports: [RouterOutlet, RouterLink],
   template: `<aside class="test-banner">Prévia de teste · dados, zonas e distâncias fictícios · sem gravações no Firebase <nav><a routerLink="/loja">Loja</a><a routerLink="/entregador">Entregador</a><a routerLink="/track/demo">Acompanhamento</a></nav></aside><router-outlet />`,
@@ -98,14 +117,16 @@ class VisualPreviewComponent {}
 
 bootstrapApplication(VisualPreviewComponent, {
   providers: [
+    { provide: CrmService, useValue: crmPreview },
     { provide: RouteCostService, useValue: { calculate: async (_deliveries:Delivery[], includeReturn:boolean) => includeReturn ? 14000 : 7000 } },
     { provide: FeeChangeService, useValue: feePreview },
     { provide: LOCALE_ID, useValue: 'pt-BR' },
     { provide: DeliveryService, useValue: service },
     { provide: DeliveryZonesService, useValue: previewZones },
-    { provide: AuthService, useValue: { user:{uid:'fixture-driver'}, logout: async () => undefined } },
+    { provide: AuthService, useValue: { user:{uid:'fixture-driver'},ready:async()=>undefined, logout: async () => undefined } },
     { provide: LocationService, useValue: previewLocation },
     provideRouter([
+      { path: 'loja/crm', component: CrmComponent },
       { path: 'loja', component: StoreComponent },
       { path: 'entregador', component: DriverComponent, providers:[{provide:DeliveryService,useValue:driverService}] },
       { path: 'track/:token', component: TrackingComponent },

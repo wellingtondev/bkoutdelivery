@@ -1,0 +1,13 @@
+# Evidência técnica — CRM
+cycle_id: crm-loja-20261203
+producer: FIO
+status: conditional
+Data lógica: 03/12/2026
+Baseline: 210 testes verdes antes das alterações.
+Domínio/serviço: vermelho inicial relatado pelos agentes por ausência dos módulos, depois oito testes verdes. UI inicialmente falhou após integração por mock do componente e Error de contexto VM; corrigido no isolamento. Template inicialmente falhou por bloco @if, resolvido; build final passou.
+REQ-1: crm-domain/crm-service/crm-ui testam campos, coordenadas, edição e preferências; UI real de prévia em 390px salvou Cliente de validação manual com sabor selecionado.
+REQ-2: testes soma em centavos, campos inválidos, cliente inexistente e rejeição sem perder formulário. UI fixture registrou 2 itens a R$25 = R$50, taxaR$10 e totalR$60.
+REQ-3: tests limite estrito >15dias, mês e ranking normalizado. UI mostrou Ana20dias, depois venda atual última compra03/12, mêsR$50 +taxasR$10, alerta1→0, ranking2un/R$50.
+REQ-4: storeGuard na rota /loja/crm, botão na loja, serviço valida perfilSTOREativo fresco e limpa apóslogout, regrascoleçõesSTORE. Screenshots CUA desktop e mobile confirmaram marca/lobo, abas, cards e empilhamento. Referência do usuário era localização do botão, não mockup pixel-exato de CRM.
+REQ-5: links wa.me e WhatsAppWeb sem envio automático. 8 testes de assinatura, bindingconta/número, GET, payloadraw, timer, replay/outoforder e persistência. Servidor/opção de configuração prontos, NÃO implantados. CUA não enviou mensagens.
+Limitações: nenhum Firebase emulator ou evento WhatsApp real; Google Places reutiliza integração existente, não foi consultado em cadastro real nesta validação. Revisão independente pós-implementação não concluída: agentes interrompidos por limite de uso. Testes executados e revisão integrada pelo coordenador; não alegar aprovação independente. Interface testada com fixture, não conta produção.
