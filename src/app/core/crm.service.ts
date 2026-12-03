@@ -14,8 +14,10 @@ export class CrmService {
  private listeners:(()=>void)[]=[];
  private authListener:(()=>void)|null=null;
  private generation=0;
+ private consumers=0;
  private clear():void{this.generation++;this.listeners.forEach(stop=>stop());this.listeners=[];this.customers.set([]);this.sales.set([]);this.flavors.set([]);this.productTypes.set([]);this.loading.set(false);}
  start():void{
+  this.consumers++;
   if(this.authListener)return;
   this.error.set('');this.loading.set(true);
   this.authListener=onAuthStateChanged(auth,async user=>{
@@ -40,7 +42,7 @@ export class CrmService {
    }catch(error){if(generation===this.generation){this.clear();this.error.set(error instanceof Error?error.message:'Não foi possível carregar o CRM.');}}
   });
  }
- stop():void{this.authListener?.();this.authListener=null;this.clear();this.error.set('');}
+ stop():void{this.consumers=Math.max(0,this.consumers-1);if(this.consumers)return;this.authListener?.();this.authListener=null;this.clear();this.error.set('');}
  private uid():string{const uid=auth.currentUser?.uid;if(!uid)throw new Error('Entre novamente para acessar o CRM.');return uid;}
  private async requireStore(transaction:Transaction,uid:string):Promise<void>{const profile=await transaction.get(doc(db,'users',uid));if(profile.data()?.['role']!=='STORE'||profile.data()?.['active']===false)throw new Error('Somente a loja ativa pode alterar o CRM.');}
  private checkSession(uid:string):void{if(auth.currentUser?.uid!==uid)throw new Error('Sua sessão mudou. Entre novamente.');}

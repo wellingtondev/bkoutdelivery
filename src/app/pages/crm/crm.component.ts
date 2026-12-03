@@ -1,3 +1,4 @@
+import { CrmAlertsComponent } from '../../components/crm-alerts/crm-alerts.component';
 import { CrmConversationsComponent } from '../../components/crm-conversations/crm-conversations.component';
 import { Component, OnDestroy, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -5,14 +6,14 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { CrmService } from '../../core/crm.service';
-import { CrmCustomer, CustomerInput, SaleInput, crmKey, customerStats, topProducts, saleOrderValue } from '../../core/crm';
+import { CrmCustomer, CustomerInput, SaleInput, inactiveCustomers, crmKey, customerStats, topProducts, saleOrderValue } from '../../core/crm';
 import { saoPauloDay } from '../../core/shipment-calendar';
 import { AddressAutocomplete, AddressSuggestion, addressSearchError } from '../../core/address-autocomplete';
 
 type Tab='customers'|'sales'|'reports'|'notifications'|'whatsapp';
-@Component({standalone:true,imports:[CommonModule,FormsModule,RouterLink,CrmConversationsComponent],templateUrl:'./crm.component.html',styleUrl:'./crm.component.css'})
+@Component({standalone:true,imports:[CrmAlertsComponent,CommonModule,FormsModule,RouterLink,CrmConversationsComponent],templateUrl:'./crm.component.html',styleUrl:'./crm.component.css'})
 export class CrmComponent implements OnDestroy {
- readonly tabs:{id:Tab;label:string;icon:string}[]=[{id:'customers',label:'Clientes',icon:'◉'},{id:'sales',label:'Vendas',icon:'＋'},{id:'reports',label:'Relatórios',icon:'▥'},{id:'notifications',label:'Notificações',icon:'◷'},{id:'whatsapp',label:'WhatsApp',icon:'↗'}];
+ readonly tabs:{id:Tab;label:string;icon:string}[]=[{id:'customers',label:'Clientes',icon:'◉'},{id:'sales',label:'Vendas',icon:'＋'},{id:'reports',label:'Relatórios',icon:'▥'},{id:'notifications',label:'Notificações',icon:'🔔'},{id:'whatsapp',label:'WhatsApp',icon:'↗'}];
  tab:Tab='customers';
  today=saoPauloDay();month=this.today.slice(0,7);search='';saleSearch='';
  readonly feedback=signal('');readonly saving=signal(false);
@@ -33,7 +34,7 @@ export class CrmComponent implements OnDestroy {
  get monthlyFees(){return this.monthSales.reduce((sum,s)=>sum+Math.round(s.deliveryFee*100),0)/100;}
  get ranking(){return topProducts(this.crm.sales(),this.month);}
  stats(id:string){return customerStats(id,this.crm.sales(),this.month,this.today);}
- get inactive(){return this.crm.customers().filter(c=>(this.stats(c.id).daysSincePurchase??0)>15).sort((a,b)=>(this.stats(b.id).daysSincePurchase??0)-(this.stats(a.id).daysSincePurchase??0));}
+ get inactive(){return inactiveCustomers(this.crm.customers(),this.crm.sales(),this.today);}
  get neverPurchased(){return this.crm.customers().filter(c=>!this.stats(c.id).lastPurchase);}
  get orderTotal(){try{return saleOrderValue(this.sale.items);}catch{return null;}}
  get saleTotal(){const value=this.orderTotal;return value===null||!Number.isFinite(this.sale.deliveryFee)||this.sale.deliveryFee<0?null:(Math.round(value*100)+Math.round(this.sale.deliveryFee*100))/100;}
