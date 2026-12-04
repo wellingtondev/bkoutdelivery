@@ -56,3 +56,6 @@ Pagamento agora independente da criação de entrega. Forma e parcelas persistid
 
 ## Observação do endereço do cliente
 Campo opcional até 500 caracteres independente do endereço/Google. Novas entregas do CRM copiam snapshot das instruções para notes junto da observação da venda; edição da venda preserva instruções. Não altera entregas anteriores nem tracking público. Regras locais atualizadas.
+
+## Subcategorias e consulta do estoque
+Cadastro explícito categoria/subcategoria, produto seleciona principal e depois subcategoria. Vendas oferecem sugestões do estoque via datalist, com saldo/categoria e texto manual livre; preço e baixa seguem manuais. Loading Blackout em carregamento/salvamento CRM e estoque, respeitando movimento reduzido.

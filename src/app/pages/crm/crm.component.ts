@@ -74,6 +74,7 @@ export class CrmComponent implements OnDestroy {
   this.copyStatus='';dialog.showModal();
  }
  async copySaleMessage(textarea:HTMLTextAreaElement):Promise<void>{try{await navigator.clipboard.writeText(this.whatsappSaleText);this.copyStatus='Mensagem copiada! Cole no grupo de vendas.';}catch{textarea.focus();textarea.select();this.copyStatus='Selecionei o texto. Use Ctrl+C ou a opção Copiar do celular.';}}
+ stockCategory(id:string):string{const c=this.crm.stockCategories().find(c=>c.id===id);const parent=this.crm.stockCategories().find(p=>p.id===c?.parentId);return c?(parent?parent.name+' / ':'')+c.name:'';}
  get monthSales(){return this.crm.sales().filter(s=>s.date.slice(0,7)===this.month).sort((a,b)=>b.date.localeCompare(a.date));}
  get monthlyOrders(){return this.monthSales.reduce((sum,s)=>sum+Math.round(s.orderValue*100),0)/100;}
  get monthlyFees(){return this.monthSales.reduce((sum,s)=>sum+Math.round(s.deliveryFee*100),0)/100;}
