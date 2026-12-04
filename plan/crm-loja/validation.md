@@ -73,3 +73,12 @@ Produtos recolhidos por padrão via details/summary nativos, cabeçalho com cate
 Botão no card expandido abre formulário de tipo/opção/saldo inicial, reutiliza cadastro transacional de variações e mantém saldos existentes. Detecta opção repetida no catálogo carregado e orienta incluir estoque. Sem mudança de regras.
 
 Cadastro de nova variação movido para dialog modal nativo, com produto identificado, cancelar/fechar, bloqueio enquanto salva e erros dentro do modal. Card permanece compacto.
+
+## Clientes compactos
+Cards começam recolhidos via details/summary nativos com nome/telefone; expansão revela endereço, preferências, estatísticas e ações. Grid não estica card vizinho; sem mudança de dados ou regras.
+
+## Detalhes do produto em modal
+Botão + do card abre dialog com variações, saldos e ações; listagem continua compacta. Detalhes acompanham sinais do estoque; fechamento bloqueado ao salvar. Clientes não alterados.
+
+## Reposição de estoque
+Seção compacta recolhível com contagem sempre visível, limite editável na sessão (padrão 3), lista global por menor saldo e destaque de zerados. Botão Repor abre modal do produto com inclusão de saldo da opção escolhida. Sem novas regras.

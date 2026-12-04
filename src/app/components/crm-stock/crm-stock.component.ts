@@ -4,6 +4,14 @@ import { FormsModule } from '@angular/forms';
 import { CrmService } from '../../core/crm.service';
 @Component({selector:'app-crm-stock',standalone:true,imports:[CommonModule,FormsModule],templateUrl:'./crm-stock.component.html',styleUrl:'./crm-stock.component.css'})
 export class CrmStockComponent {
+ restockLimit=3;
+ get validRestockLimit(){return Number.isInteger(this.restockLimit)&&this.restockLimit>=0&&this.restockLimit<=1000000;}
+ get restockProducts(){return this.validRestockLimit?this.crm.stockProducts().filter(p=>p.quantity<=this.restockLimit).sort((a,b)=>a.quantity-b.quantity||a.name.localeCompare(b.name)||(a.variation??'').localeCompare(b.variation??'')):[];}
+ replenish(p:{id:string;name:string;categoryId:string},dialog:HTMLDialogElement){this.search='';this.filter='';this.openProduct(p.categoryId+'|'+p.name.trim().toLocaleLowerCase(),dialog);this.adjust(p.id,'add',0);}
+ activeProductKey='';
+ get activeProduct(){return this.groups.find(g=>g.key===this.activeProductKey);}
+ openProduct(key:string,dialog:HTMLDialogElement){this.activeProductKey=key;this.editingId='';this.message='';dialog.showModal();}
+ closeProduct(dialog:HTMLDialogElement){if(!this.busy)dialog.close();}
  categoryMode:'root'|'child'='root';productRoot='';variation='';hasVariants=false;variantOptions=[{name:'',quantity:0}];
  selectedVariationGroup:{key:string;name:string;categoryId:string}|null=null;
  addingGroup='';newFlavor='';newFlavorQuantity=0;newVariationType='Sabor';
