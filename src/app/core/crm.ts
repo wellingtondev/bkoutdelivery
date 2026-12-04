@@ -1,5 +1,5 @@
 import { validDeliveryDate, saoPauloDay } from './shipment-calendar';
-export interface CrmCustomer {id:string;name:string;phone:string;address:string;productType:string;favoriteFlavors:string[];deliveryFee?:10|12|15;lat?:number;lng?:number;createdAt:string;}
+export interface CrmCustomer {id:string;name:string;phone:string;address:string;productType:string;productTypes?:string[];favoriteFlavors:string[];deliveryFee?:10|12|15;lat?:number;lng?:number;createdAt:string;}
 export type CustomerInput=Omit<CrmCustomer,'id'|'createdAt'>;
 export interface CrmSaleItem {name:string;quantity:number;unitPrice:number;}
 export interface CrmSale {id:string;customerId:string;date:string;items:CrmSaleItem[];deliveryFee:number;orderValue:number;notes:string;createdAt:string;}
@@ -13,7 +13,10 @@ export function normalizeCustomer(input:CustomerInput):CustomerInput{
  const phone=text(input.phone,30,'Telefone').replace(/\D/g,'');if(phone.length<10||phone.length>15)throw new Error('Informe o telefone com DDD.');
  if(!Array.isArray(input.favoriteFlavors)||input.favoriteFlavors.length>30)throw new Error('Informe até 30 sabores.');
  const flavors=new Map<string,string>();for(const value of input.favoriteFlavors){const flavor=text(value,80,'Sabor');flavors.set(crmKey(flavor),flavor);}
- const result:CustomerInput={name:text(input.name,160,'Nome'),phone,address:text(input.address,500,'Endereço'),productType:text(input.productType,160,'Tipo de produto',false),favoriteFlavors:[...flavors.values()]};
+ const rawTypes=input.productTypes??(input.productType?[input.productType]:[]);
+ if(!Array.isArray(rawTypes)||rawTypes.length>30)throw new Error('Informe até 30 tipos de produto.');
+ const types=new Map<string,string>();for(const value of rawTypes){const name=text(value,160,'Tipo de produto');types.set(crmKey(name),name);}
+ const result:CustomerInput={name:text(input.name,160,'Nome'),phone,address:text(input.address,500,'Endereço'),productType:[...types.values()][0]??'',productTypes:[...types.values()],favoriteFlavors:[...flavors.values()]};
  if(input.deliveryFee!==undefined){if(![10,12,15].includes(input.deliveryFee))throw new Error('Taxa deve ser 10, 12 ou 15.');result.deliveryFee=input.deliveryFee;}
  if(input.lat!==undefined||input.lng!==undefined){if(!Number.isFinite(input.lat)||!Number.isFinite(input.lng)||Math.abs(input.lat!)>90||Math.abs(input.lng!)>180)throw new Error('Coordenadas inválidas.');result.lat=input.lat;result.lng=input.lng;}return result;
 }

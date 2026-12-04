@@ -48,3 +48,6 @@ Filtro por dia e mês, contagem no calendário e totais separados de pedidos/tax
 
 ## Resumo de venda WhatsApp
 Botão nas vendas abre modal editável com cadastro, itens, totais, remessa/pagamento vinculados, contagem/ranking do mês da venda e ordinal diário por criação/id. Ordinal é posição das vendas existentes, pode mudar com exclusão anterior (explicado no modal). Não envia mensagem. Sem vínculo, informa campos ausentes para preenchimento manual. Clipboard com seleção alternativa.
+
+## Tipos múltiplos no cliente
+Seleção por chips, cadastro de novo tipo adiciona à seleção sem substituir anteriores. Lista productTypes persistida, productType legado preservado como primeiro item. Clientes antigos usam fallback. Busca, card e resumo WhatsApp exibem todos. Regras locais atualizadas; publicação pendente.

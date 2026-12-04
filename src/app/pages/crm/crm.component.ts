@@ -43,10 +43,12 @@ export class CrmComponent implements OnDestroy {
  constructor(public readonly crm:CrmService,public readonly auth:AuthService,public readonly deliveryService:DeliveryService,private readonly router:Router,public zones?:DeliveryZonesService){this.crm.start();}
  feeFor(c:CustomerInput):number|null{if(c.deliveryFee!==undefined)return c.deliveryFee;const zones=this.zones?.config();return zones&&c.lat!==undefined&&c.lng!==undefined?deliveryFeeForPoint({lat:c.lat,lng:c.lng},zones)?.fee??null:null;}
  selectSaleCustomer(id:string):void{this.sale.customerId=id;const c=this.crm.customers().find(c=>c.id===id);this.sale.deliveryFee=c?this.feeFor(c)??0:0;}
- private emptyCustomer():CustomerInput{return {name:'',phone:'',address:'',productType:'',favoriteFlavors:[]};}
+ typesFor(c:CustomerInput):string[]{return c.productTypes??(c.productType?[c.productType]:[]);}
+ toggleProductType(name:string):void{const selected=this.typesFor(this.customer);this.customer.productTypes=selected.includes(name)?selected.filter(v=>v!==name):[...selected,name];this.customer.productType=this.customer.productTypes[0]??'';}
+ private emptyCustomer():CustomerInput{return {name:'',phone:'',address:'',productType:'',productTypes:[],favoriteFlavors:[]};}
  private emptySale():SaleInput{return {customerId:'',date:saoPauloDay(),items:[{name:'',quantity:1,unitPrice:0}],deliveryFee:0,notes:''};}
  selectTab(tab:Tab):void{this.tab=tab;this.feedback.set('');this.today=saoPauloDay();}
- get customers(){const q=this.search.trim().toLocaleLowerCase('pt-BR');return this.crm.customers().filter(c=>!q||[c.name,c.phone,c.productType,c.address].some(v=>v.toLocaleLowerCase('pt-BR').includes(q)));}
+ get customers(){const q=this.search.trim().toLocaleLowerCase('pt-BR');return this.crm.customers().filter(c=>!q||[c.name,c.phone,...this.typesFor(c),c.address].some(v=>v.toLocaleLowerCase('pt-BR').includes(q)));}
  get saleCustomers(){const q=this.saleSearch.trim().toLocaleLowerCase('pt-BR');return this.crm.customers().filter(c=>!q||c.id===this.sale.customerId||c.name.toLocaleLowerCase('pt-BR').includes(q)||c.phone.includes(q));}
  salesView:'day'|'month'='day';saleDay=saoPauloDay();
  get activeSaleDay(){return this.saleDay.slice(0,7)===this.month?this.saleDay:this.month+'-01';}
@@ -68,7 +70,7 @@ export class CrmComponent implements OnDestroy {
   const delivery=this.deliveryService.deliveries().find(d=>d.id===linked.deliveryId&&d.shipmentId===linked.shipmentId);
   const shipment=this.deliveryService.shipments().find(d=>d.id===linked.shipmentId);
   const currency=(n:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(n);
-  this.whatsappSaleText=[`Nome: ${c?.name??'Cliente não disponível'}`,`Telefone: ${c?.phone??'Não informado'}`,`Tipo do Produto: ${c?.productType||'Não informado'}`,`Quantidade de pedidos do cliente no mês: ${purchases}`,`Ranking: ${position>=0?String(position+1)+'º':'Não disponível'}`,'','Produtos','',...s.items.map(item=>`${item.quantity} × ${item.name}`),'',`Data: ${s.date.split('-').reverse().join('/')}`,'','Remessa:',shipment?.time??'Sem remessa vinculada','',`Pagamento: ${currency(s.orderValue)}`,`Entrega: ${currency(s.deliveryFee)}`,'',`Forma: ${delivery?paymentLabel(delivery):'Não informada'}`,'',`Numero do Pedido: ${day.findIndex(row=>row.id===s.id)+1}`,'',`obs: ${s.notes||''}`].join('\n');
+  this.whatsappSaleText=[`Nome: ${c?.name??'Cliente não disponível'}`,`Telefone: ${c?.phone??'Não informado'}`,`Tipo do Produto: ${c?this.typesFor(c).join(', ')||'Não informado':'Não informado'}`,`Quantidade de pedidos do cliente no mês: ${purchases}`,`Ranking: ${position>=0?String(position+1)+'º':'Não disponível'}`,'','Produtos','',...s.items.map(item=>`${item.quantity} × ${item.name}`),'',`Data: ${s.date.split('-').reverse().join('/')}`,'','Remessa:',shipment?.time??'Sem remessa vinculada','',`Pagamento: ${currency(s.orderValue)}`,`Entrega: ${currency(s.deliveryFee)}`,'',`Forma: ${delivery?paymentLabel(delivery):'Não informada'}`,'',`Numero do Pedido: ${day.findIndex(row=>row.id===s.id)+1}`,'',`obs: ${s.notes||''}`].join('\n');
   this.copyStatus='';dialog.showModal();
  }
  async copySaleMessage(textarea:HTMLTextAreaElement):Promise<void>{try{await navigator.clipboard.writeText(this.whatsappSaleText);this.copyStatus='Mensagem copiada! Cole no grupo de vendas.';}catch{textarea.focus();textarea.select();this.copyStatus='Selecionei o texto. Use Ctrl+C ou a opção Copiar do celular.';}}
@@ -85,11 +87,11 @@ export class CrmComponent implements OnDestroy {
  get shareUrl(){return 'https://wa.me/?text='+encodeURIComponent(this.shareText);}
  customerName(id:string){return this.crm.customers().find(c=>c.id===id)?.name??'Cliente não disponível';}
  newCustomer():void{this.showCustomerZones=false;this.cancelAddress();this.editingId=undefined;this.customer=this.emptyCustomer();this.manualAddress=false;this.flavorText='';this.customerOpen=true;this.feedback.set('');this.addressStatus.set('');}
- editCustomer(c:CrmCustomer):void{this.showCustomerZones=false;this.cancelAddress();this.editingId=c.id;this.customer={name:c.name,phone:c.phone,address:c.address,productType:c.productType,favoriteFlavors:[...c.favoriteFlavors],...(c.deliveryFee!==undefined?{deliveryFee:c.deliveryFee}:{}),...(c.lat!==undefined&&c.lng!==undefined?{lat:c.lat,lng:c.lng}:{})};this.manualAddress=c.lat===undefined;this.customerOpen=true;this.flavorText='';this.feedback.set('');this.addressStatus.set('');}
+ editCustomer(c:CrmCustomer):void{this.showCustomerZones=false;this.cancelAddress();this.editingId=c.id;this.customer={name:c.name,phone:c.phone,address:c.address,productType:c.productType,productTypes:[...this.typesFor(c)],favoriteFlavors:[...c.favoriteFlavors],...(c.deliveryFee!==undefined?{deliveryFee:c.deliveryFee}:{}),...(c.lat!==undefined&&c.lng!==undefined?{lat:c.lat,lng:c.lng}:{})};this.manualAddress=c.lat===undefined;this.customerOpen=true;this.flavorText='';this.feedback.set('');this.addressStatus.set('');}
  closeCustomer():void{if(this.saving())return;this.cancelAddress();this.customerOpen=false;}
  toggleFlavor(name:string):void{this.customer.favoriteFlavors=this.customer.favoriteFlavors.includes(name)?this.customer.favoriteFlavors.filter(v=>v!==name):[...this.customer.favoriteFlavors,name];}
  catalogKind:'type'|'flavor'='type';catalogName='';readonly catalogError=signal('');
- get productTypes(){return [...new Set([...this.crm.productTypes(),...this.crm.customers().map(c=>c.productType),this.customer.productType].filter(Boolean))].sort((a,b)=>a.localeCompare(b));}
+ get productTypes(){return [...new Set([...this.crm.productTypes(),...this.crm.customers().flatMap(c=>this.typesFor(c)),...this.typesFor(this.customer)].filter(Boolean))].sort((a,b)=>a.localeCompare(b));}
  get flavorOptions(){return [...new Set([...this.crm.flavors(),...this.customer.favoriteFlavors])].sort((a,b)=>a.localeCompare(b));}
  openCatalog(kind:'type'|'flavor',dialog:HTMLDialogElement):void{if(this.saving())return;this.catalogKind=kind;this.catalogName='';this.catalogError.set('');dialog.showModal();}
  closeCatalog(dialog:HTMLDialogElement):void{if(!this.saving())dialog.close();}
@@ -99,7 +101,7 @@ export class CrmComponent implements OnDestroy {
   const existing=options.find(value=>crmKey(value)===crmKey(name));const selected=existing||name;
   this.saving.set(true);this.catalogError.set('');
   try{
-   if(kind==='type'){await this.crm.addProductType(selected);this.customer.productType=selected;}
+   if(kind==='type'){await this.crm.addProductType(selected);if(!this.typesFor(this.customer).includes(selected))this.toggleProductType(selected);}
    else{await this.crm.addFlavor(selected);if(!this.customer.favoriteFlavors.some(v=>crmKey(v)===crmKey(selected)))this.customer.favoriteFlavors=[...this.customer.favoriteFlavors,selected];}
    dialog.close();this.catalogName='';
   }catch(error){this.catalogError.set(this.message(error));}finally{this.saving.set(false);}
