@@ -123,6 +123,13 @@ export class CrmService {
   const uid=this.uid(),ref=doc(collection(db,'stockProducts'));
   await runTransaction(db,async tx=>{await this.requireStore(tx,uid);const category=await tx.get(doc(db,'stockCategories',categoryId));if(!category.exists())throw new Error('Categoria não encontrada.');this.checkSession(uid);tx.set(ref,{name,categoryId,quantity,...(variation?{variation}:{})});});
  }
+ async addStockVariants(name:string,categoryId:string,variationType:string,options:{name:string;quantity:number}[]):Promise<void>{
+  name=name.trim();variationType=variationType.trim();
+  if(!name||name.length>160||!categoryId||!variationType||variationType.length>40||!options.length||options.length>30)throw new Error('Informe produto, categoria, tipo e até 30 variações.');
+  const seen=new Set<string>();const rows=options.map(option=>{const value=option.name.trim(),key=crmKey(value);if(!value||value.length>55||seen.has(key)||!Number.isSafeInteger(option.quantity)||option.quantity<0||option.quantity>1000000)throw new Error('Cada variação deve ter nome único e saldo inteiro entre 0 e 1.000.000.');seen.add(key);return {name,categoryId,variation:variationType+': '+value,quantity:option.quantity};});
+  const uid=this.uid(),refs=rows.map(()=>doc(collection(db,'stockProducts')));
+  await runTransaction(db,async tx=>{await this.requireStore(tx,uid);const category=await tx.get(doc(db,'stockCategories',categoryId));if(!category.exists())throw new Error('Categoria não encontrada.');this.checkSession(uid);rows.forEach((row,i)=>tx.set(refs[i],row));});
+ }
  async deleteStockProduct(id:string):Promise<void>{
   if(!id||id.includes('/'))throw new Error('Produto inválido.');
   const uid=this.uid(),ref=doc(db,'stockProducts',id);

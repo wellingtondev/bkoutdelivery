@@ -62,3 +62,6 @@ Cadastro explícito categoria/subcategoria, produto seleciona principal e depois
 
 ## Variações e exclusão do estoque
 Campo opcional de variação por registro, saldo independente; busca CRM inclui descrição da variação. Exclusão de produto com confirmação, restrita à loja ativa, sem apagar vendas históricas. Regras locais atualizadas requerem publicação.
+
+## Múltiplas variações por produto
+Formulário com tipo de variação, opções e saldo individual; gravação transacional conjunta, validação de duplicatas/quantidades. Listagem agrupada por categoria/nome, ajuste e exclusão por opção. Mantém schema existente, sem nova regra.
