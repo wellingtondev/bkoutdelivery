@@ -68,3 +68,6 @@ Formulário com tipo de variação, opções e saldo individual; gravação tran
 
 ## Cards compactos do estoque
 Produtos recolhidos por padrão via details/summary nativos, cabeçalho com categoria, nome, opções e unidades. Conteúdo expandido com variações e ações compactas. Sem alteração de dados/regras.
+
+## Adicionar opção a produto existente
+Botão no card expandido abre formulário de tipo/opção/saldo inicial, reutiliza cadastro transacional de variações e mantém saldos existentes. Detecta opção repetida no catálogo carregado e orienta incluir estoque. Sem mudança de regras.
