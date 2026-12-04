@@ -15,6 +15,7 @@ export class CrmStockComponent {
  addVariant(){if(this.variantOptions.length<30)this.variantOptions.push({name:'',quantity:0});}
  removeVariant(index:number){if(this.variantOptions.length>1)this.variantOptions.splice(index,1);}
  get groups(){const groups=new Map<string,{key:string;name:string;categoryId:string;items:ReturnType<CrmService['stockProducts']>}>();for(const p of this.products){const key=p.categoryId+'|'+p.name.trim().toLocaleLowerCase();const group=groups.get(key)??{key,name:p.name,categoryId:p.categoryId,items:[]};group.items.push(p);groups.set(key,group);}return [...groups.values()];}
+ groupUnits(items:{quantity:number}[]){return items.reduce((sum,p)=>sum+p.quantity,0);}
  get units(){return this.crm.stockProducts().reduce((sum,p)=>sum+p.quantity,0);}
  get empty(){return this.crm.stockProducts().filter(p=>p.quantity===0).length;}
  async run(action:()=>Promise<void>,success:string){if(this.busy)return;this.busy=true;this.message='';try{await action();this.message=success;}catch(e){this.message=e instanceof Error?e.message:'Não foi possível salvar.';}finally{this.busy=false;}}

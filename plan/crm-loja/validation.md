@@ -65,3 +65,6 @@ Campo opcional de variação por registro, saldo independente; busca CRM inclui 
 
 ## Múltiplas variações por produto
 Formulário com tipo de variação, opções e saldo individual; gravação transacional conjunta, validação de duplicatas/quantidades. Listagem agrupada por categoria/nome, ajuste e exclusão por opção. Mantém schema existente, sem nova regra.
+
+## Cards compactos do estoque
+Produtos recolhidos por padrão via details/summary nativos, cabeçalho com categoria, nome, opções e unidades. Conteúdo expandido com variações e ações compactas. Sem alteração de dados/regras.
