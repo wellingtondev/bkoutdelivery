@@ -2,13 +2,13 @@
 <main class="wrap">
   <div class="hero">
     <div><p class="eyebrow">PAINEL DA LOJA</p><h1>Remessas e entregas</h1><p class="muted">Organize as remessas e acompanhe o andamento.</p></div>
-    <div class="store-actions"><a class="btn secondary fit" routerLink="/loja/crm">🐺 CRM</a>      <button type="button" class="btn secondary fit" [disabled]="svc.loading() || !!svc.error()" (click)="showFeeApprovals.set(true)">Valores de entrega @if(pendingFeeCount()){<span class="pill">{{pendingFeeCount()}} pendente(s)</span>}</button>
+  </div>
+    <nav class="store-menu" aria-label="Menu da loja"><a class="btn secondary fit" routerLink="/loja/crm">🐺 CRM</a>      <button type="button" class="btn secondary fit" [disabled]="svc.loading() || !!svc.error()" (click)="showFeeApprovals.set(true)">Valores de entrega @if(pendingFeeCount()){<span class="pill">{{pendingFeeCount()}} pendente(s)</span>}</button>
       <button type="button" class="btn secondary fit" [disabled]="svc.loading() || !!svc.error()" (click)="showCustomers.set(true)">🐺 Clientes</button>
       <button type="button" class="btn secondary fit" [disabled]="zonesService.loading()" (click)="openZones()">Zonas de entrega</button>
       <button class="btn secondary fit" (click)="openShipment()">+ Novo horário</button>
       <button class="btn fit" [disabled]="svc.loading() || !svc.shipments().length" (click)="open()">+ Nova entrega</button>
-    </div>
-  </div>
+    </nav>
   @if(showFeeApprovals()){
     <app-fee-approvals [deliveries]="svc.deliveries()" [driverNames]="svc.driverNames()" (closed)="showFeeApprovals.set(false)"></app-fee-approvals>
   }

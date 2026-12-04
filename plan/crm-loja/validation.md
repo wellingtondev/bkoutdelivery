@@ -21,3 +21,7 @@ Solicitação: selecionar remessa ao lançar venda e criar entrega preenchida co
 Implementado: transação única CRM/entrega/tracking, chave idempotente por formulário, cópia do cadastro e pagamento, taxa manual preservada e navegação por data/remessa. Endereço manual sem coordenadas continua permitido. Regras locais aceitam os vínculos novos; publicação não executada.
 Validação focal: 15 testes CRM passaram, incluindo gravação conjunta, ausência de gravações com remessa inexistente, repetição idempotente, endereço manual e redirecionamento. Build de produção aprovado. Revisão independente e validação de regras no emulador continuam pendentes conforme limitações anteriores do ciclo.
 Validação final do incremento: 238 testes passaram; build de produção aprovado.
+
+
+## Ajuste visual da loja — 03/12/2026
+Custos de entrega inicia recolhido via details nativo. Menu movido para faixa abaixo do título, com aparência do CRM, ações preservadas e duas colunas no celular. Removido agrupamento duplicado de rotas em aberto.

@@ -1,4 +1,4 @@
-<details class="cost-summary card" open>
+<details class="cost-summary card">
  <summary class="cost-toggle">Custos de entrega <span>Expandir / minimizar</span></summary>
   <p class="eyebrow">PLANEJAMENTO DA LOJA</p>
   <h2 id="route-cost-title">Rotas em aberto e resumo semanal</h2>
@@ -11,7 +11,6 @@
   @if(!validParameters){<p class="error" role="alert">Informe consumo e preço do combustível maiores que zero.</p>}
   <p class="origin"><b>Retirada:</b> {{originAddress}}</p>
   <p class="muted">Estimativa de combustível para percorrer cada remessa em aberto: loja → clientes da remessa → loja. Não representa o trajeto já realizado e não inclui manutenção, mão de obra ou pedágios.</p>
-  <details class="cost-section" open><summary>Rotas em aberto do dia</summary>
   <details class="cost-section" open><summary>Rotas em aberto do dia</summary>
   @for(route of routes;track route.driverId){
     <article class="driver-route">
@@ -37,7 +36,5 @@
   }@empty{<p class="empty">Nenhuma rota em aberto atribuída a um motoboy neste dia. As entregas concluídas ficam fora desta estimativa.</p>}
 </details>
 <app-weekly-route-cost [deliveries]="deliveries" [shipments]="shipments" [driverNames]="driverNames" [consumption]="consumption" [fuelPrice]="fuelPrice" [includeReturn]="includeReturn"></app-weekly-route-cost>
-
-</details>
 
 </details>
