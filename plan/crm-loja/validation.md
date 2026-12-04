@@ -53,3 +53,6 @@ Botão nas vendas abre modal editável com cadastro, itens, totais, remessa/paga
 Seleção por chips, cadastro de novo tipo adiciona à seleção sem substituir anteriores. Lista productTypes persistida, productType legado preservado como primeiro item. Clientes antigos usam fallback. Busca, card e resumo WhatsApp exibem todos. Regras locais atualizadas; publicação pendente.
 
 Pagamento agora independente da criação de entrega. Forma e parcelas persistidas em crmSales, edição sincroniza metadata da entrega preservando status pago. WhatsApp usa forma da venda primeiro, fallback legado entrega. Regras precisam publicação.
+
+## Observação do endereço do cliente
+Campo opcional até 500 caracteres independente do endereço/Google. Novas entregas do CRM copiam snapshot das instruções para notes junto da observação da venda; edição da venda preserva instruções. Não altera entregas anteriores nem tracking público. Regras locais atualizadas.

@@ -102,7 +102,7 @@ export class CrmService {
     shipmentId:selection.shipmentId,deliveryDate:selection.deliveryDate,trackingCode,trackingToken:trackingCode,
     customerName:customer.name,phone:customer.phone,address:customer.address,
     ...(hasPoint?{lat:customer.lat,lng:customer.lng}:{}),manualEntry:true,
-    product,orderValue:data.orderValue,deliveryFee:data.deliveryFee,paid:selection.paid,...payment,
+    product,orderValue:data.orderValue,deliveryFee:data.deliveryFee,paid:selection.paid,...payment,customerDeliveryNotes:customer.deliveryNotes??'',notes:[customer.deliveryNotes,payment.notes].filter(Boolean).join('\n'),
     status:'WAITING',createdAt,crmSaleId:requestId,crmCustomerId:data.customerId
    });
    transaction.set(doc(db,'tracking',trackingCode),{
@@ -148,7 +148,7 @@ export class CrmService {
    const updated={...original,...data};if(data.paymentMethod&&data.paymentMethod!=='CREDIT')delete updated['installments'];tx.set(ref,updated);
    if(current&&deliveryRef){
     const product=data.items.map(item=>`${item.quantity} × ${item.name} — R$ ${item.unitPrice.toFixed(2).replace('.',',')} cada`).join('\n');
-    const updatedDelivery:Record<string,unknown>={...current,product,orderValue:data.orderValue,deliveryFee:data.deliveryFee,notes:data.notes};if(data.paymentMethod){updatedDelivery['paymentMethod']=data.paymentMethod;delete updatedDelivery['installments'];if(data.installments)updatedDelivery['installments']=data.installments;}tx.set(deliveryRef,updatedDelivery);
+    const updatedDelivery:Record<string,unknown>={...current,product,orderValue:data.orderValue,deliveryFee:data.deliveryFee,notes:[current['customerDeliveryNotes'],data.notes].filter(Boolean).join('\n')};if(data.paymentMethod){updatedDelivery['paymentMethod']=data.paymentMethod;delete updatedDelivery['installments'];if(data.installments)updatedDelivery['installments']=data.installments;}tx.set(deliveryRef,updatedDelivery);
     if(tracking?.exists()&&trackingRef)tx.set(trackingRef,{...tracking.data(),product,orderValue:data.orderValue});
    }
   });
