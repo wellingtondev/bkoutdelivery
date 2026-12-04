@@ -36,7 +36,8 @@ service cloud.firestore {
       allow read: if role('STORE');
       allow create, update: if role('STORE')
         && request.resource.data.keys().hasAll(['name','phone','address','productType','favoriteFlavors','createdAt'])
-        && request.resource.data.keys().hasOnly(['name','phone','address','productType','favoriteFlavors','createdAt','lat','lng'])
+        && request.resource.data.keys().hasOnly(['name','phone','address','productType','favoriteFlavors','createdAt','lat','lng','deliveryFee'])
+        && (!request.resource.data.keys().hasAny(['deliveryFee']) || request.resource.data.deliveryFee in [10,12,15])
         && crmText(request.resource.data.name,160) && request.resource.data.name.size() > 0
         && crmText(request.resource.data.phone,15) && request.resource.data.phone.matches('[0-9]{10,15}')
         && crmText(request.resource.data.address,500) && request.resource.data.address.size() > 0

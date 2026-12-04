@@ -31,3 +31,14 @@ Implementado na lista de vendas: edição de itens, data, taxa e observações; 
 
 ## Estoque no CRM — incremento
 Escopo solicitado: categorias e subcategorias, produtos associados, entrada e correção de unidades, consulta rápida. Implementado em componente próprio com busca, filtro incluindo subcategorias, totais e saldo zerado destacado. Saldos inteiros não negativos e limite de 1.000.000; entradas via transação. Apenas loja ativa acessa coleções stockCategories/stockProducts. Vendas permanecem independentes do estoque, informado na interface. Publicação de regras, emulador e revisão independente pendentes. Ciclo parcial conforme limitações já registradas.
+
+## Entrega opcional na venda — 04/12/2026
+Escolha explícita Sim/Não antes de salvar. Não salva somente CRM com chave idempotente, permanece na aba e não altera/vincula entrega manual. Sim mantém fluxo existente. Edição de venda preservada. Sem mudança de regras.
+
+## Taxa do endereço no CRM — 04/12/2026
+Antes, CRM localizava endereço mas não cotava zonas. Agora calcula a partir das coordenadas selecionadas e zonas vigentes; mostra badge no cadastro e card. Override opcional 10/12/15 persistido no cliente, removido ao mudar endereço. Venda utiliza taxa na seleção do cliente. Sem ponto/zonas fica não definida, nunca presume valor. Regras atualizadas requerem publicação.
+
+Mapa de zonas no cadastro: botão expansível, polígonos das zonas vigentes e ponto do endereço selecionado. Badge de taxa permanece visível; mapa somente leitura. Estados sem coordenadas/configuração e erro explícitos.
+
+## Mapa CRM e ranking mensal
+Mapa passa a consultar somente crmCustomers, um ponto por cadastro válido; marcadores de entregas removidos da visualização sem exclusão de registros. Ranking por soma de pedidos sem taxas no mês, somente clientes cadastrados. Empates usam quantidade de compras e nome. Indicação para premiação, sem emissão automática de cupom pois valor/regras não definidos.

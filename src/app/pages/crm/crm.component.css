@@ -5,3 +5,7 @@
 .catalog-dialog{width:min(480px,calc(100% - 32px));max-height:85vh;overflow:auto;background:#18181c;color:#fafafa;border:1px solid #45454d;border-radius:18px;padding:24px;box-shadow:0 24px 90px #0009}.catalog-dialog::backdrop{background:#000b;backdrop-filter:blur(3px)}.catalog-dialog .section-heading{align-items:center}.catalog-dialog h2{font-size:21px}.catalog-actions{display:flex;gap:12px;margin-top:24px}
 
 .sale-actions{display:flex;gap:16px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}
+
+.address-fee{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:12px 0}.address-fee label{margin:0;min-width:180px}.customer-address .badge{display:inline-block;margin:6px 0}
+
+.customer-zones{margin:18px 0;padding:16px;border:1px solid #41414b;border-radius:12px}.address-fee .badge{font-weight:700;font-size:14px}

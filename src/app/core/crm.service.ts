@@ -153,10 +153,11 @@ export class CrmService {
    }
   });
  }
- async createSale(input:SaleInput):Promise<void>{
-  const data=normalizeSale(input),uid=this.uid(),ref=doc(collection(db,'crmSales'));
+ async createSale(input:SaleInput,requestId?:string):Promise<void>{
+  if(requestId&&!/^[a-zA-Z0-9-]{16,80}$/.test(requestId))throw new Error("Identificador inválido.");
+  const data=normalizeSale(input),uid=this.uid(),ref=requestId?doc(db,'crmSales',requestId):doc(collection(db,'crmSales'));
   await runTransaction(db,async transaction=>{
-   await this.requireStore(transaction,uid);const customer=await transaction.get(doc(db,'crmCustomers',data.customerId));if(!customer.exists())throw new Error('Selecione um cliente cadastrado.');
+   await this.requireStore(transaction,uid);const existing=await transaction.get(ref);if(existing.exists()){this.checkSession(uid);return;}const customer=await transaction.get(doc(db,'crmCustomers',data.customerId));if(!customer.exists())throw new Error('Selecione um cliente cadastrado.');
    this.checkSession(uid);transaction.set(ref,{...data,createdAt:new Date().toISOString()});
   });
  }

@@ -13,7 +13,7 @@
     <app-fee-approvals [deliveries]="svc.deliveries()" [driverNames]="svc.driverNames()" (closed)="showFeeApprovals.set(false)"></app-fee-approvals>
   }
   @if(showCustomers()){
-    <app-customer-map [deliveries]="svc.deliveries()" [dataLoading]="svc.loading()" [dataError]="svc.error()" (closed)="showCustomers.set(false)"></app-customer-map>
+    <app-customer-map (closed)="showCustomers.set(false)"></app-customer-map>
   }
   <section class="zone-summary" aria-label="Taxas por zona">
     @if(zonesService.loading()){<p class="muted" role="status">Carregando zonas de entrega…</p>}
