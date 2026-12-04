@@ -51,3 +51,5 @@ Botão nas vendas abre modal editável com cadastro, itens, totais, remessa/paga
 
 ## Tipos múltiplos no cliente
 Seleção por chips, cadastro de novo tipo adiciona à seleção sem substituir anteriores. Lista productTypes persistida, productType legado preservado como primeiro item. Clientes antigos usam fallback. Busca, card e resumo WhatsApp exibem todos. Regras locais atualizadas; publicação pendente.
+
+Pagamento agora independente da criação de entrega. Forma e parcelas persistidas em crmSales, edição sincroniza metadata da entrega preservando status pago. WhatsApp usa forma da venda primeiro, fallback legado entrega. Regras precisam publicação.

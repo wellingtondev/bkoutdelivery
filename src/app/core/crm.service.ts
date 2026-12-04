@@ -145,10 +145,10 @@ export class CrmService {
    const tracking=trackingRef?await tx.get(trackingRef):null;
    this.checkSession(uid);
    if(!data){tx.delete(ref);if(deliveryRef)tx.delete(deliveryRef);if(trackingRef)tx.delete(trackingRef);return;}
-   tx.set(ref,{...original,...data});
+   const updated={...original,...data};if(data.paymentMethod&&data.paymentMethod!=='CREDIT')delete updated['installments'];tx.set(ref,updated);
    if(current&&deliveryRef){
     const product=data.items.map(item=>`${item.quantity} × ${item.name} — R$ ${item.unitPrice.toFixed(2).replace('.',',')} cada`).join('\n');
-    tx.set(deliveryRef,{...current,product,orderValue:data.orderValue,deliveryFee:data.deliveryFee,notes:data.notes});
+    const updatedDelivery:Record<string,unknown>={...current,product,orderValue:data.orderValue,deliveryFee:data.deliveryFee,notes:data.notes};if(data.paymentMethod){updatedDelivery['paymentMethod']=data.paymentMethod;delete updatedDelivery['installments'];if(data.installments)updatedDelivery['installments']=data.installments;}tx.set(deliveryRef,updatedDelivery);
     if(tracking?.exists()&&trackingRef)tx.set(trackingRef,{...tracking.data(),product,orderValue:data.orderValue});
    }
   });

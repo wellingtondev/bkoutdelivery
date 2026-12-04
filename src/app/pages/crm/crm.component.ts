@@ -31,7 +31,7 @@ export class CrmComponent implements OnDestroy {
  customer:CustomerInput=this.emptyCustomer();
  sale:SaleInput=this.emptySale();
  editingSaleId='';
- editSale(s:CrmSale):void{if(this.saving())return;this.editingSaleId=s.id;this.sale={customerId:s.customerId,date:s.date,items:s.items.map(i=>({...i})),deliveryFee:s.deliveryFee,notes:s.notes};this.saleSearch='';this.feedback.set('Editando venda. A entrega vinculada também será atualizada.');}
+ editSale(s:CrmSale):void{if(this.saving())return;this.paymentMethod=s.paymentMethod??'PIX';this.installments=s.installments??1;this.editingSaleId=s.id;this.sale={customerId:s.customerId,date:s.date,items:s.items.map(i=>({...i})),deliveryFee:s.deliveryFee,notes:s.notes};this.saleSearch='';this.feedback.set('Editando venda. A entrega vinculada também será atualizada.');}
  cancelSaleEdit():void{this.editingSaleId='';this.sale=this.emptySale();this.feedback.set('');}
  async deleteSale(s:CrmSale):Promise<void>{if(this.saving()||!window.confirm('Excluir a venda de '+this.customerName(s.customerId)+'? A entrega vinculada e o link de acompanhamento também serão excluídos. Os totais serão recalculados.'))return;this.saving.set(true);try{await this.crm.changeSale(s.id,null);if(this.editingSaleId===s.id)this.cancelSaleEdit();this.feedback.set('Venda excluída.');}catch(error){this.feedback.set(this.message(error));}finally{this.saving.set(false);}}
 
@@ -70,7 +70,7 @@ export class CrmComponent implements OnDestroy {
   const delivery=this.deliveryService.deliveries().find(d=>d.id===linked.deliveryId&&d.shipmentId===linked.shipmentId);
   const shipment=this.deliveryService.shipments().find(d=>d.id===linked.shipmentId);
   const currency=(n:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(n);
-  this.whatsappSaleText=[`Nome: ${c?.name??'Cliente não disponível'}`,`Telefone: ${c?.phone??'Não informado'}`,`Tipo do Produto: ${c?this.typesFor(c).join(', ')||'Não informado':'Não informado'}`,`Quantidade de pedidos do cliente no mês: ${purchases}`,`Ranking: ${position>=0?String(position+1)+'º':'Não disponível'}`,'','Produtos','',...s.items.map(item=>`${item.quantity} × ${item.name}`),'',`Data: ${s.date.split('-').reverse().join('/')}`,'','Remessa:',shipment?.time??'Sem remessa vinculada','',`Pagamento: ${currency(s.orderValue)}`,`Entrega: ${currency(s.deliveryFee)}`,'',`Forma: ${delivery?paymentLabel(delivery):'Não informada'}`,'',`Numero do Pedido: ${day.findIndex(row=>row.id===s.id)+1}`,'',`obs: ${s.notes||''}`].join('\n');
+  this.whatsappSaleText=[`Nome: ${c?.name??'Cliente não disponível'}`,`Telefone: ${c?.phone??'Não informado'}`,`Tipo do Produto: ${c?this.typesFor(c).join(', ')||'Não informado':'Não informado'}`,`Quantidade de pedidos do cliente no mês: ${purchases}`,`Ranking: ${position>=0?String(position+1)+'º':'Não disponível'}`,'','Produtos','',...s.items.map(item=>`${item.quantity} × ${item.name}`),'',`Data: ${s.date.split('-').reverse().join('/')}`,'','Remessa:',shipment?.time??'Sem remessa vinculada','',`Pagamento: ${currency(s.orderValue)}`,`Entrega: ${currency(s.deliveryFee)}`,'',`Forma: ${s.paymentMethod?paymentLabel({paid:false,paymentMethod:s.paymentMethod,installments:s.installments}):delivery?paymentLabel({...delivery,paid:false}):'Não informada'}`,'',`Numero do Pedido: ${day.findIndex(row=>row.id===s.id)+1}`,'',`obs: ${s.notes||''}`].join('\n');
   this.copyStatus='';dialog.showModal();
  }
  async copySaleMessage(textarea:HTMLTextAreaElement):Promise<void>{try{await navigator.clipboard.writeText(this.whatsappSaleText);this.copyStatus='Mensagem copiada! Cole no grupo de vendas.';}catch{textarea.focus();textarea.select();this.copyStatus='Selecionei o texto. Use Ctrl+C ou a opção Copiar do celular.';}}
@@ -113,6 +113,7 @@ export class CrmComponent implements OnDestroy {
  async saveSale():Promise<void>{
   if(this.saving())return;this.saving.set(true);this.feedback.set('');
   try{
+   this.sale.paymentMethod=this.paymentMethod;this.sale.installments=this.installments;
    if(this.editingSaleId){await this.crm.changeSale(this.editingSaleId,this.sale);this.cancelSaleEdit();this.feedback.set('Venda e entrega vinculada atualizadas.');return;}
    if(this.createDelivery===null)throw new Error('Informe se deseja criar uma entrega.');
    this.saleRequestId ||= crypto.randomUUID();

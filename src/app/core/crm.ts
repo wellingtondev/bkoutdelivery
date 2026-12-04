@@ -2,7 +2,7 @@ import { validDeliveryDate, saoPauloDay } from './shipment-calendar';
 export interface CrmCustomer {id:string;name:string;phone:string;address:string;productType:string;productTypes?:string[];favoriteFlavors:string[];deliveryFee?:10|12|15;lat?:number;lng?:number;createdAt:string;}
 export type CustomerInput=Omit<CrmCustomer,'id'|'createdAt'>;
 export interface CrmSaleItem {name:string;quantity:number;unitPrice:number;}
-export interface CrmSale {id:string;customerId:string;date:string;items:CrmSaleItem[];deliveryFee:number;orderValue:number;notes:string;createdAt:string;}
+export interface CrmSale {paymentMethod?:'PIX'|'CASH'|'DEBIT'|'CREDIT';installments?:1|2|3;id:string;customerId:string;date:string;items:CrmSaleItem[];deliveryFee:number;orderValue:number;notes:string;createdAt:string;}
 export type SaleInput=Omit<CrmSale,'id'|'createdAt'|'orderValue'>;
 export const crmKey=(name:string):string=>name.trim().replace(/\s+/g,' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
 function text(value:unknown,max:number,label:string,required=true):string {if(typeof value!=='string'||value.trim().length>max||(required&&!value.trim()))throw new Error(`${label} inválido.`);return value.trim();}
@@ -23,7 +23,9 @@ export function normalizeCustomer(input:CustomerInput):CustomerInput{
 export function normalizeSale(input:SaleInput,today=saoPauloDay()):SaleInput&{orderValue:number}{
  const customerId=text(input.customerId,128,'Cliente');if(customerId.includes('/'))throw new Error('Cliente inválido.');
  if(!validDeliveryDate(input.date)||input.date>today)throw new Error('Informe uma data válida que não seja futura.');
- const items=normalizedItems(input.items);return {customerId,date:input.date,items,deliveryFee:money(input.deliveryFee),orderValue:saleOrderValue(items),notes:text(input.notes,2000,'Observação',false)};
+ const payment:Pick<CrmSale,'paymentMethod'|'installments'>={};
+ if(input.paymentMethod!==undefined){if(!['PIX','CASH','DEBIT','CREDIT'].includes(input.paymentMethod))throw new Error('Forma de pagamento inválida.');payment.paymentMethod=input.paymentMethod;if(input.paymentMethod==='CREDIT'){if(!input.installments||![1,2,3].includes(input.installments))throw new Error('Selecione crédito em 1x, 2x ou 3x.');payment.installments=input.installments;}}
+ const items=normalizedItems(input.items);return {...payment,customerId,date:input.date,items,deliveryFee:money(input.deliveryFee),orderValue:saleOrderValue(items),notes:text(input.notes,2000,'Observação',false)};
 }
 export function customerStats(customerId:string,sales:CrmSale[],month:string,today=saoPauloDay()){
  const own=sales.filter(s=>s.customerId===customerId&&validDeliveryDate(s.date)&&s.date<=today);
