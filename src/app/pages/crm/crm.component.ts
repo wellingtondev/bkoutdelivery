@@ -1,3 +1,4 @@
+import { paymentLabel } from '../../core/payment';
 import { DeliveryMapComponent } from '../../components/delivery-map/delivery-map.component';
 import { DeliveryZonesService } from '../../core/delivery-zones.service';
 import { deliveryFeeForPoint } from '../../core/delivery-zones';
@@ -47,6 +48,30 @@ export class CrmComponent implements OnDestroy {
  selectTab(tab:Tab):void{this.tab=tab;this.feedback.set('');this.today=saoPauloDay();}
  get customers(){const q=this.search.trim().toLocaleLowerCase('pt-BR');return this.crm.customers().filter(c=>!q||[c.name,c.phone,c.productType,c.address].some(v=>v.toLocaleLowerCase('pt-BR').includes(q)));}
  get saleCustomers(){const q=this.saleSearch.trim().toLocaleLowerCase('pt-BR');return this.crm.customers().filter(c=>!q||c.id===this.sale.customerId||c.name.toLocaleLowerCase('pt-BR').includes(q)||c.phone.includes(q));}
+ salesView:'day'|'month'='day';saleDay=saoPauloDay();
+ get activeSaleDay(){return this.saleDay.slice(0,7)===this.month?this.saleDay:this.month+'-01';}
+ selectSaleDay(day:string){this.saleDay=day;this.month=day.slice(0,7);this.salesView='day';}
+ moveSalesMonth(delta:number){const [y,m]=this.month.split('-').map(Number);const d=new Date(Date.UTC(y,m-1+delta,1));this.month=d.toISOString().slice(0,7);this.saleDay=this.month+'-01';}
+ salesToday(){this.selectSaleDay(saoPauloDay());}
+ get salesCalendar(){if(!/^\d{4}-\d{2}$/.test(this.month))return [];const [y,m]=this.month.split('-').map(Number);const first=new Date(Date.UTC(y,m-1,1)).getUTCDay();const length=new Date(Date.UTC(y,m,0)).getUTCDate();return [...Array(first).fill(null),...Array.from({length},(_,i)=>{const date=this.month+'-'+String(i+1).padStart(2,'0');return {date,day:i+1,count:this.monthSales.filter(s=>s.date===date).length};})];}
+ get filteredSales(){return this.salesView==='month'?this.monthSales:this.monthSales.filter(s=>s.date===this.activeSaleDay);}
+ get filteredOrders(){return this.filteredSales.reduce((sum,s)=>sum+Math.round(s.orderValue*100),0)/100;}
+ get filteredFees(){return this.filteredSales.reduce((sum,s)=>sum+Math.round(s.deliveryFee*100),0)/100;}
+ whatsappSaleText='';copyStatus='';
+ openSaleMessage(s:CrmSale,dialog:HTMLDialogElement):void{
+  const c=this.crm.customers().find(c=>c.id===s.customerId);
+  const month=s.date.slice(0,7),ranking=topCustomers(this.crm.customers(),this.crm.sales(),month);
+  const position=ranking.findIndex(row=>row.customer.id===s.customerId);
+  const purchases=this.crm.sales().filter(row=>row.customerId===s.customerId&&row.date.slice(0,7)===month).length;
+  const day=this.crm.sales().filter(row=>row.date===s.date).sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id));
+  const linked=s as CrmSale&{shipmentId?:string;deliveryId?:string};
+  const delivery=this.deliveryService.deliveries().find(d=>d.id===linked.deliveryId&&d.shipmentId===linked.shipmentId);
+  const shipment=this.deliveryService.shipments().find(d=>d.id===linked.shipmentId);
+  const currency=(n:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(n);
+  this.whatsappSaleText=[`Nome: ${c?.name??'Cliente não disponível'}`,`Telefone: ${c?.phone??'Não informado'}`,`Tipo do Produto: ${c?.productType||'Não informado'}`,`Quantidade de pedidos do cliente no mês: ${purchases}`,`Ranking: ${position>=0?String(position+1)+'º':'Não disponível'}`,'','Produtos','',...s.items.map(item=>`${item.quantity} × ${item.name}`),'',`Data: ${s.date.split('-').reverse().join('/')}`,'','Remessa:',shipment?.time??'Sem remessa vinculada','',`Pagamento: ${currency(s.orderValue)}`,`Entrega: ${currency(s.deliveryFee)}`,'',`Forma: ${delivery?paymentLabel(delivery):'Não informada'}`,'',`Numero do Pedido: ${day.findIndex(row=>row.id===s.id)+1}`,'',`obs: ${s.notes||''}`].join('\n');
+  this.copyStatus='';dialog.showModal();
+ }
+ async copySaleMessage(textarea:HTMLTextAreaElement):Promise<void>{try{await navigator.clipboard.writeText(this.whatsappSaleText);this.copyStatus='Mensagem copiada! Cole no grupo de vendas.';}catch{textarea.focus();textarea.select();this.copyStatus='Selecionei o texto. Use Ctrl+C ou a opção Copiar do celular.';}}
  get monthSales(){return this.crm.sales().filter(s=>s.date.slice(0,7)===this.month).sort((a,b)=>b.date.localeCompare(a.date));}
  get monthlyOrders(){return this.monthSales.reduce((sum,s)=>sum+Math.round(s.orderValue*100),0)/100;}
  get monthlyFees(){return this.monthSales.reduce((sum,s)=>sum+Math.round(s.deliveryFee*100),0)/100;}

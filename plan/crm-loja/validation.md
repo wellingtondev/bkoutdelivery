@@ -42,3 +42,9 @@ Mapa de zonas no cadastro: botão expansível, polígonos das zonas vigentes e p
 
 ## Mapa CRM e ranking mensal
 Mapa passa a consultar somente crmCustomers, um ponto por cadastro válido; marcadores de entregas removidos da visualização sem exclusão de registros. Ranking por soma de pedidos sem taxas no mês, somente clientes cadastrados. Empates usam quantidade de compras e nome. Indicação para premiação, sem emissão automática de cupom pois valor/regras não definidos.
+
+## Calendário de vendas
+Filtro por dia e mês, contagem no calendário e totais separados de pedidos/taxas. Vendas expansíveis com edição e exclusão existentes. Edição leva ao formulário preenchido. Datas de compra civis, sem conversão de fuso. Sem alteração de regras.
+
+## Resumo de venda WhatsApp
+Botão nas vendas abre modal editável com cadastro, itens, totais, remessa/pagamento vinculados, contagem/ranking do mês da venda e ordinal diário por criação/id. Ordinal é posição das vendas existentes, pode mudar com exclusão anterior (explicado no modal). Não envia mensagem. Sem vínculo, informa campos ausentes para preenchimento manual. Clipboard com seleção alternativa.
