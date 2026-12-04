@@ -25,3 +25,9 @@ Validação final do incremento: 238 testes passaram; build de produção aprova
 
 ## Ajuste visual da loja — 03/12/2026
 Custos de entrega inicia recolhido via details nativo. Menu movido para faixa abaixo do título, com aparência do CRM, ações preservadas e duas colunas no celular. Removido agrupamento duplicado de rotas em aberto.
+
+## Alterar e excluir vendas — 03/12/2026
+Implementado na lista de vendas: edição de itens, data, taxa e observações; cliente e vínculo de remessa preservados. Transação sincroniza valores/itens na entrega e tracking, preservando status e pagamento. Exclusão confirmada remove venda, entrega e tracking atomicamente, inclusive registros concluídos; totais reativos refletem a remoção. Vendas antigas sem entrega também suportadas. Regras limitam operações à loja ativa e preservam vínculo na edição. Publicação das regras pendente; emulador e revisão independente não executados.
+
+## Estoque no CRM — incremento
+Escopo solicitado: categorias e subcategorias, produtos associados, entrada e correção de unidades, consulta rápida. Implementado em componente próprio com busca, filtro incluindo subcategorias, totais e saldo zerado destacado. Saldos inteiros não negativos e limite de 1.000.000; entradas via transação. Apenas loja ativa acessa coleções stockCategories/stockProducts. Vendas permanecem independentes do estoque, informado na interface. Publicação de regras, emulador e revisão independente pendentes. Ciclo parcial conforme limitações já registradas.

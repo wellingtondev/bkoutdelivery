@@ -101,7 +101,7 @@ const crmOldDate=new Date(Date.now()-20*86400000).toISOString().slice(0,10);
 const crmSales=signal<CrmSale[]>([
  {id:'crm-sale-demo',customerId:'crm-demo-1',date:crmOldDate,items:[{name:'Café especial',quantity:2,unitPrice:25}],orderValue:50,deliveryFee:10,notes:'Venda fictícia',createdAt:now.toISOString()}
 ]);
-const crmPreview={customers:crmCustomers,sales:crmSales,productTypes:signal(['Café','Bebidas']),flavors:signal(['Baunilha','Chocolate']),loading:signal(false),error:signal(''),start(){},stop(){},
+const crmPreview={stockCategories:signal<any[]>([]),stockProducts:signal<any[]>([]),async addStockCategory(name:string,parentId=''){this.stockCategories.update(rows=>[...rows,{id:crypto.randomUUID(),name,parentId}]);},async addStockProduct(name:string,categoryId:string,quantity:number){this.stockProducts.update(rows=>[...rows,{id:crypto.randomUUID(),name,categoryId,quantity}]);},async changeStock(id:string,value:number,mode:string){this.stockProducts.update(rows=>rows.map(p=>p.id===id?{...p,quantity:mode==='add'?p.quantity+value:value}:p));},customers:crmCustomers,sales:crmSales,productTypes:signal(['Café','Bebidas']),flavors:signal(['Baunilha','Chocolate']),loading:signal(false),error:signal(''),start(){},stop(){},
  async saveCustomer(input:any,id?:string){crmCustomers.update(items=>id?items.map(c=>c.id===id?{...c,...input}:c):[...items,{...input,id:'demo-'+Date.now(),createdAt:new Date().toISOString()}]);},
  async addProductType(name:string){this.productTypes.update(items=>[...new Set([...items,name.trim()])]);},
  async addFlavor(name:string){this.flavors.update(items=>[...new Set([...items,name.trim()])]);},

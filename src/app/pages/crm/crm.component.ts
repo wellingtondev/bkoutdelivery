@@ -1,3 +1,4 @@
+import { CrmStockComponent } from '../../components/crm-stock/crm-stock.component';
 import { DeliveryService } from '../../core/delivery.service';
 import type { PaymentMethod } from '../../models/models';
 import { CrmAlertsComponent } from '../../components/crm-alerts/crm-alerts.component';
@@ -8,14 +9,14 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { CrmService } from '../../core/crm.service';
-import { CrmCustomer, CustomerInput, SaleInput, inactiveCustomers, crmKey, customerStats, topProducts, saleOrderValue } from '../../core/crm';
+import { CrmSale, CrmCustomer, CustomerInput, SaleInput, inactiveCustomers, crmKey, customerStats, topProducts, saleOrderValue } from '../../core/crm';
 import { recurringShipments, saoPauloDay } from '../../core/shipment-calendar';
 import { AddressAutocomplete, AddressSuggestion, addressSearchError } from '../../core/address-autocomplete';
 
-type Tab='customers'|'sales'|'reports'|'notifications'|'whatsapp';
-@Component({standalone:true,imports:[CrmAlertsComponent,CommonModule,FormsModule,RouterLink,CrmConversationsComponent],templateUrl:'./crm.component.html',styleUrl:'./crm.component.css'})
+type Tab='stock'|'customers'|'sales'|'reports'|'notifications'|'whatsapp';
+@Component({standalone:true,imports:[CrmStockComponent,CrmAlertsComponent,CommonModule,FormsModule,RouterLink,CrmConversationsComponent],templateUrl:'./crm.component.html',styleUrl:'./crm.component.css'})
 export class CrmComponent implements OnDestroy {
- readonly tabs:{id:Tab;label:string;icon:string}[]=[{id:'customers',label:'Clientes',icon:'◉'},{id:'sales',label:'Vendas',icon:'＋'},{id:'reports',label:'Relatórios',icon:'▥'},{id:'notifications',label:'Notificações',icon:'🔔'},{id:'whatsapp',label:'WhatsApp',icon:'↗'}];
+ readonly tabs:{id:Tab;label:string;icon:string}[]=[{id:'stock',label:'Estoque',icon:'▦'},{id:'customers',label:'Clientes',icon:'◉'},{id:'sales',label:'Vendas',icon:'＋'},{id:'reports',label:'Relatórios',icon:'▥'},{id:'notifications',label:'Notificações',icon:'🔔'},{id:'whatsapp',label:'WhatsApp',icon:'↗'}];
  tab:Tab='customers';
  today=saoPauloDay();month=this.today.slice(0,7);search='';saleSearch='';
  readonly feedback=signal('');readonly saving=signal(false);
@@ -23,6 +24,11 @@ export class CrmComponent implements OnDestroy {
  customerOpen=false;editingId:string|undefined;manualAddress=false;flavorText='';
  customer:CustomerInput=this.emptyCustomer();
  sale:SaleInput=this.emptySale();
+ editingSaleId='';
+ editSale(s:CrmSale):void{if(this.saving())return;this.editingSaleId=s.id;this.sale={customerId:s.customerId,date:s.date,items:s.items.map(i=>({...i})),deliveryFee:s.deliveryFee,notes:s.notes};this.saleSearch='';this.feedback.set('Editando venda. A entrega vinculada também será atualizada.');}
+ cancelSaleEdit():void{this.editingSaleId='';this.sale=this.emptySale();this.feedback.set('');}
+ async deleteSale(s:CrmSale):Promise<void>{if(this.saving()||!window.confirm('Excluir a venda de '+this.customerName(s.customerId)+'? A entrega vinculada e o link de acompanhamento também serão excluídos. Os totais serão recalculados.'))return;this.saving.set(true);try{await this.crm.changeSale(s.id,null);if(this.editingSaleId===s.id)this.cancelSaleEdit();this.feedback.set('Venda excluída.');}catch(error){this.feedback.set(this.message(error));}finally{this.saving.set(false);}}
+
  shipmentId='';deliveryDate=saoPauloDay();paid=false;paymentMethod:PaymentMethod='PIX';installments:1|2|3=1;private saleRequestId='';
  get shipmentOptions(){return recurringShipments(this.deliveryService.shipments());}
  shareText='🐺 Blackout Delivery — Olá! Como podemos ajudar?';
@@ -65,12 +71,13 @@ export class CrmComponent implements OnDestroy {
   }catch(error){this.catalogError.set(this.message(error));}finally{this.saving.set(false);}
  }
  async saveCustomer():Promise<void>{if(this.saving())return;this.saving.set(true);this.feedback.set('');try{await this.crm.saveCustomer(this.customer,this.editingId);this.cancelAddress();this.customerOpen=false;this.feedback.set('Cliente salvo com sucesso.');}catch(error){this.feedback.set(this.message(error));}finally{this.saving.set(false);}}
- startSale(customer:CrmCustomer):void{this.saleRequestId='';this.sale=this.emptySale();this.sale.customerId=customer.id;this.saleSearch='';this.selectTab('sales');}
+ startSale(customer:CrmCustomer):void{this.editingSaleId='';this.saleRequestId='';this.sale=this.emptySale();this.sale.customerId=customer.id;this.saleSearch='';this.selectTab('sales');}
  addItem():void{this.sale.items=[...this.sale.items,{name:'',quantity:1,unitPrice:0}];}
  removeItem(index:number):void{if(this.sale.items.length>1)this.sale.items=this.sale.items.filter((_,i)=>i!==index);}
  async saveSale():Promise<void>{
   if(this.saving())return;this.saving.set(true);this.feedback.set('');
   try{
+   if(this.editingSaleId){await this.crm.changeSale(this.editingSaleId,this.sale);this.cancelSaleEdit();this.feedback.set('Venda e entrega vinculada atualizadas.');return;}
    this.saleRequestId ||= crypto.randomUUID();
    const result=await this.crm.createSaleWithDelivery(this.sale,{shipmentId:this.shipmentId,deliveryDate:this.deliveryDate,paid:this.paid,paymentMethod:this.paymentMethod,installments:this.installments},this.saleRequestId);
    this.sale=this.emptySale();this.saleSearch='';this.saleRequestId='';

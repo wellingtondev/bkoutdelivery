@@ -8,6 +8,8 @@ import { auth, db } from './firebase';
 import { CrmCustomer, CrmSale, CustomerInput, SaleInput, crmKey, normalizeCustomer, normalizeSale } from './crm';
 @Injectable({providedIn:'root'})
 export class CrmService {
+ readonly stockCategories=signal<{id:string;name:string;parentId:string}[]>([]);
+ readonly stockProducts=signal<{id:string;name:string;categoryId:string;quantity:number}[]>([]);
  readonly customers=signal<CrmCustomer[]>([]);
  readonly sales=signal<CrmSale[]>([]);
  readonly productTypes=signal<string[]>([]);
@@ -18,7 +20,7 @@ export class CrmService {
  private authListener:(()=>void)|null=null;
  private generation=0;
  private consumers=0;
- private clear():void{this.generation++;this.listeners.forEach(stop=>stop());this.listeners=[];this.customers.set([]);this.sales.set([]);this.flavors.set([]);this.productTypes.set([]);this.loading.set(false);}
+ private clear():void{this.stockCategories.set([]);this.stockProducts.set([]);this.generation++;this.listeners.forEach(stop=>stop());this.listeners=[];this.customers.set([]);this.sales.set([]);this.flavors.set([]);this.productTypes.set([]);this.loading.set(false);}
  start():void{
   this.consumers++;
   if(this.authListener)return;
@@ -30,10 +32,12 @@ export class CrmService {
     const profile=await getDoc(doc(db,'users',user.uid));
     if(generation!==this.generation||auth.currentUser?.uid!==user.uid)return;
     if(profile.data()?.['role']!=='STORE'||profile.data()?.['active']===false)throw new Error('Acesso ao CRM permitido somente à loja ativa.');
-    const remaining=new Set(['crmCustomers','crmSales','crmFlavors','crmProductTypes']);
+    const remaining=new Set(['crmCustomers','crmSales','crmFlavors','crmProductTypes','stockCategories','stockProducts']);
     for(const name of remaining){
      const stop=onSnapshot(collection(db,name),snapshot=>{
       if(generation!==this.generation||auth.currentUser?.uid!==user.uid)return;
+      if(name==='stockCategories')this.stockCategories.set(snapshot.docs.map(d=>({...d.data(),id:d.id} as {id:string;name:string;parentId:string})));
+      if(name==='stockProducts')this.stockProducts.set(snapshot.docs.map(d=>({...d.data(),id:d.id} as {id:string;name:string;categoryId:string;quantity:number})));
       if(name==='crmCustomers')this.customers.set(snapshot.docs.map(d=>({...d.data(),id:d.id} as CrmCustomer)).sort((a,b)=>a.name.localeCompare(b.name)));
       if(name==='crmSales')this.sales.set(snapshot.docs.map(d=>({...d.data(),id:d.id} as CrmSale)).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt)));
       if(name==='crmProductTypes')this.productTypes.set(snapshot.docs.map(d=>String(d.data()['name'])).sort((a,b)=>a.localeCompare(b)));
@@ -106,6 +110,47 @@ export class CrmService {
     orderValue:data.orderValue,paid:selection.paid,status:'WAITING',createdAt,trackingActive:false,
     ...(hasPoint?{destination:{lat:customer.lat,lng:customer.lng}}:{})
    });return link;
+  });
+ }
+ async addStockCategory(name:string,parentId=''):Promise<void>{
+  name=name.trim();if(!name||name.length>100)throw new Error('Informe um nome de até 100 caracteres.');
+  const uid=this.uid(),ref=doc(db,'stockCategories',encodeURIComponent(parentId+'|'+crmKey(name)));
+  await runTransaction(db,async tx=>{await this.requireStore(tx,uid);if(parentId){const parent=await tx.get(doc(db,'stockCategories',parentId));if(!parent.exists()||parent.data()['parentId'])throw new Error('Selecione uma categoria principal.');}this.checkSession(uid);tx.set(ref,{name,parentId});});
+ }
+ async addStockProduct(name:string,categoryId:string,quantity:number):Promise<void>{
+  name=name.trim();if(!name||name.length>160||!categoryId||!Number.isSafeInteger(quantity)||quantity<0||quantity>1000000)throw new Error('Informe nome, categoria e quantidade inteira entre 0 e 1.000.000.');
+  const uid=this.uid(),ref=doc(collection(db,'stockProducts'));
+  await runTransaction(db,async tx=>{await this.requireStore(tx,uid);const category=await tx.get(doc(db,'stockCategories',categoryId));if(!category.exists())throw new Error('Categoria não encontrada.');this.checkSession(uid);tx.set(ref,{name,categoryId,quantity});});
+ }
+ async changeStock(id:string,value:number,mode:'add'|'set'):Promise<void>{
+  if(!id||id.includes('/')||!Number.isSafeInteger(value)||value<0||value>1000000||!['add','set'].includes(mode))throw new Error('Informe uma quantidade inteira válida.');
+  const uid=this.uid(),ref=doc(db,'stockProducts',id);
+  await runTransaction(db,async tx=>{await this.requireStore(tx,uid);const product=await tx.get(ref);if(!product.exists())throw new Error('Produto não encontrado.');const current=product.data();const quantity=mode==='add'?current['quantity']+value:value;if(!Number.isSafeInteger(quantity)||quantity<0||quantity>1000000)throw new Error('Saldo fora do limite permitido.');this.checkSession(uid);tx.set(ref,{...current,quantity});});
+ }
+ async changeSale(id:string,input:SaleInput|null):Promise<void>{
+  const uid=this.uid(),data=input?normalizeSale(input):null;
+  if(!id||id.includes('/'))throw new Error('Venda inválida.');
+  if(data&&data.notes.length>500)throw new Error('A observação deve ter até 500 caracteres.');
+  await runTransaction(db,async tx=>{
+   await this.requireStore(tx,uid);
+   const ref=doc(db,'crmSales',id),snapshot=await tx.get(ref);
+   if(!snapshot.exists())throw new Error('Esta venda não existe mais.');
+   const original=snapshot.data();
+   if(data&&data.customerId!==original['customerId'])throw new Error('O cliente da venda não pode ser substituído.');
+   const deliveryRef=original['shipmentId']&&original['deliveryId']?doc(db,'shipments',original['shipmentId'],'deliveries',original['deliveryId']):null;
+   const delivery=deliveryRef?await tx.get(deliveryRef):null;
+   const current=delivery?.exists()?delivery.data():null;
+   const token=current?.['trackingCode']||current?.['trackingToken'];
+   const trackingRef=token?doc(db,'tracking',token):null;
+   const tracking=trackingRef?await tx.get(trackingRef):null;
+   this.checkSession(uid);
+   if(!data){tx.delete(ref);if(deliveryRef)tx.delete(deliveryRef);if(trackingRef)tx.delete(trackingRef);return;}
+   tx.set(ref,{...original,...data});
+   if(current&&deliveryRef){
+    const product=data.items.map(item=>`${item.quantity} × ${item.name} — R$ ${item.unitPrice.toFixed(2).replace('.',',')} cada`).join('\n');
+    tx.set(deliveryRef,{...current,product,orderValue:data.orderValue,deliveryFee:data.deliveryFee,notes:data.notes});
+    if(tracking?.exists()&&trackingRef)tx.set(trackingRef,{...tracking.data(),product,orderValue:data.orderValue});
+   }
   });
  }
  async createSale(input:SaleInput):Promise<void>{
