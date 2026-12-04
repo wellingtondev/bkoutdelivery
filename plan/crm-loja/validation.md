@@ -71,3 +71,5 @@ Produtos recolhidos por padrão via details/summary nativos, cabeçalho com cate
 
 ## Adicionar opção a produto existente
 Botão no card expandido abre formulário de tipo/opção/saldo inicial, reutiliza cadastro transacional de variações e mantém saldos existentes. Detecta opção repetida no catálogo carregado e orienta incluir estoque. Sem mudança de regras.
+
+Cadastro de nova variação movido para dialog modal nativo, com produto identificado, cancelar/fechar, bloqueio enquanto salva e erros dentro do modal. Card permanece compacto.

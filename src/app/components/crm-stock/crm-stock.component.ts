@@ -5,13 +5,15 @@ import { CrmService } from '../../core/crm.service';
 @Component({selector:'app-crm-stock',standalone:true,imports:[CommonModule,FormsModule],templateUrl:'./crm-stock.component.html',styleUrl:'./crm-stock.component.css'})
 export class CrmStockComponent {
  categoryMode:'root'|'child'='root';productRoot='';variation='';hasVariants=false;variantOptions=[{name:'',quantity:0}];
+ selectedVariationGroup:{key:string;name:string;categoryId:string}|null=null;
  addingGroup='';newFlavor='';newFlavorQuantity=0;newVariationType='Sabor';
- openNewFlavor(key:string,variation?:string){this.addingGroup=key;this.newFlavor='';this.newFlavorQuantity=0;this.newVariationType=variation?.includes(':')?variation.split(':')[0]:'Sabor';this.message='';}
- saveNewFlavor(group:{key:string;name:string;categoryId:string}){return this.run(async()=>{
+ openNewFlavor(group:{key:string;name:string;categoryId:string},dialog:HTMLDialogElement,variation?:string){this.selectedVariationGroup=group;this.addingGroup=group.key;this.newFlavor='';this.newFlavorQuantity=0;this.newVariationType=variation?.includes(':')?variation.split(':')[0]:'Sabor';this.message='';dialog.showModal();}
+ closeVariation(dialog:HTMLDialogElement){if(this.busy)return;dialog.close();this.selectedVariationGroup=null;this.addingGroup='';}
+ saveNewFlavor(group:{key:string;name:string;categoryId:string},dialog:HTMLDialogElement){return this.run(async()=>{
   const label=this.newVariationType.trim()+': '+this.newFlavor.trim();
   const key=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLocaleLowerCase();
   if(this.crm.stockProducts().some(p=>p.categoryId===group.categoryId&&key(p.name)===key(group.name)&&key(p.variation??'')===key(label)))throw new Error('Esta variação já existe. Use Incluir estoque para aumentar o saldo.');
-  await this.crm.addStockVariants(group.name,group.categoryId,this.newVariationType,[{name:this.newFlavor,quantity:this.newFlavorQuantity}]);this.addingGroup='';
+  await this.crm.addStockVariants(group.name,group.categoryId,this.newVariationType,[{name:this.newFlavor,quantity:this.newFlavorQuantity}]);dialog.close();this.selectedVariationGroup=null;this.addingGroup='';
  },'Nova variação adicionada ao produto.');}
  get subcategories(){return this.categories.filter(c=>c.parentId===this.productRoot);}
  search='';filter='';categoryName='';parentId='';productName='';categoryId='';quantity=0;busy=false;message='';editingId='';amount=0;mode:'add'|'set'='add';
