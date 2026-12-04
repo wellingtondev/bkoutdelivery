@@ -59,3 +59,6 @@ Campo opcional até 500 caracteres independente do endereço/Google. Novas entre
 
 ## Subcategorias e consulta do estoque
 Cadastro explícito categoria/subcategoria, produto seleciona principal e depois subcategoria. Vendas oferecem sugestões do estoque via datalist, com saldo/categoria e texto manual livre; preço e baixa seguem manuais. Loading Blackout em carregamento/salvamento CRM e estoque, respeitando movimento reduzido.
+
+## Variações e exclusão do estoque
+Campo opcional de variação por registro, saldo independente; busca CRM inclui descrição da variação. Exclusão de produto com confirmação, restrita à loja ativa, sem apagar vendas históricas. Regras locais atualizadas requerem publicação.

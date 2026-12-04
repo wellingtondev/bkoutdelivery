@@ -9,7 +9,7 @@ import { CrmCustomer, CrmSale, CustomerInput, SaleInput, crmKey, normalizeCustom
 @Injectable({providedIn:'root'})
 export class CrmService {
  readonly stockCategories=signal<{id:string;name:string;parentId:string}[]>([]);
- readonly stockProducts=signal<{id:string;name:string;categoryId:string;quantity:number}[]>([]);
+ readonly stockProducts=signal<{id:string;name:string;categoryId:string;quantity:number;variation?:string}[]>([]);
  readonly customers=signal<CrmCustomer[]>([]);
  readonly sales=signal<CrmSale[]>([]);
  readonly productTypes=signal<string[]>([]);
@@ -37,7 +37,7 @@ export class CrmService {
      const stop=onSnapshot(collection(db,name),snapshot=>{
       if(generation!==this.generation||auth.currentUser?.uid!==user.uid)return;
       if(name==='stockCategories')this.stockCategories.set(snapshot.docs.map(d=>({...d.data(),id:d.id} as {id:string;name:string;parentId:string})));
-      if(name==='stockProducts')this.stockProducts.set(snapshot.docs.map(d=>({...d.data(),id:d.id} as {id:string;name:string;categoryId:string;quantity:number})));
+      if(name==='stockProducts')this.stockProducts.set(snapshot.docs.map(d=>({...d.data(),id:d.id} as {id:string;name:string;categoryId:string;quantity:number;variation?:string})));
       if(name==='crmCustomers')this.customers.set(snapshot.docs.map(d=>({...d.data(),id:d.id} as CrmCustomer)).sort((a,b)=>a.name.localeCompare(b.name)));
       if(name==='crmSales')this.sales.set(snapshot.docs.map(d=>({...d.data(),id:d.id} as CrmSale)).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt)));
       if(name==='crmProductTypes')this.productTypes.set(snapshot.docs.map(d=>String(d.data()['name'])).sort((a,b)=>a.localeCompare(b)));
@@ -117,10 +117,16 @@ export class CrmService {
   const uid=this.uid(),ref=doc(db,'stockCategories',encodeURIComponent(parentId+'|'+crmKey(name)));
   await runTransaction(db,async tx=>{await this.requireStore(tx,uid);if(parentId){const parent=await tx.get(doc(db,'stockCategories',parentId));if(!parent.exists()||parent.data()['parentId'])throw new Error('Selecione uma categoria principal.');}this.checkSession(uid);tx.set(ref,{name,parentId});});
  }
- async addStockProduct(name:string,categoryId:string,quantity:number):Promise<void>{
+ async addStockProduct(name:string,categoryId:string,quantity:number,variation=''):Promise<void>{
+  variation=variation.trim();if(variation.length>100)throw new Error('Variação deve ter até 100 caracteres.');
   name=name.trim();if(!name||name.length>160||!categoryId||!Number.isSafeInteger(quantity)||quantity<0||quantity>1000000)throw new Error('Informe nome, categoria e quantidade inteira entre 0 e 1.000.000.');
   const uid=this.uid(),ref=doc(collection(db,'stockProducts'));
-  await runTransaction(db,async tx=>{await this.requireStore(tx,uid);const category=await tx.get(doc(db,'stockCategories',categoryId));if(!category.exists())throw new Error('Categoria não encontrada.');this.checkSession(uid);tx.set(ref,{name,categoryId,quantity});});
+  await runTransaction(db,async tx=>{await this.requireStore(tx,uid);const category=await tx.get(doc(db,'stockCategories',categoryId));if(!category.exists())throw new Error('Categoria não encontrada.');this.checkSession(uid);tx.set(ref,{name,categoryId,quantity,...(variation?{variation}:{})});});
+ }
+ async deleteStockProduct(id:string):Promise<void>{
+  if(!id||id.includes('/'))throw new Error('Produto inválido.');
+  const uid=this.uid(),ref=doc(db,'stockProducts',id);
+  await runTransaction(db,async tx=>{await this.requireStore(tx,uid);this.checkSession(uid);tx.delete(ref);});
  }
  async changeStock(id:string,value:number,mode:'add'|'set'):Promise<void>{
   if(!id||id.includes('/')||!Number.isSafeInteger(value)||value<0||value>1000000||!['add','set'].includes(mode))throw new Error('Informe uma quantidade inteira válida.');

@@ -25,12 +25,13 @@ service cloud.firestore {
       allow read: if role('STORE');
       allow create, update: if role('STORE')
         && request.resource.data.keys().hasAll(['name','categoryId','quantity'])
-        && request.resource.data.keys().hasOnly(['name','categoryId','quantity'])
+        && request.resource.data.keys().hasOnly(['name','categoryId','quantity','variation'])
+        && (!request.resource.data.keys().hasAny(['variation']) || crmText(request.resource.data.variation,100))
         && crmText(request.resource.data.name,160) && request.resource.data.name.size()>0
         && crmText(request.resource.data.categoryId,1500)
         && exists(/databases/$(database)/documents/stockCategories/$(request.resource.data.categoryId))
         && request.resource.data.quantity is int && request.resource.data.quantity >= 0 && request.resource.data.quantity <= 1000000;
-      allow delete: if false;
+      allow delete: if role('STORE');
     }
     match /crmCustomers/{customerId} {
       allow read: if role('STORE');
