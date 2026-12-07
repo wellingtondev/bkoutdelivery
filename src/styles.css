@@ -3,3 +3,7 @@
 .product-lines{white-space:pre-wrap;overflow-wrap:anywhere}
 
 .bk-loading{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:20px;margin:16px 0;border:1px solid #57302b;background:#211715;border-radius:14px;color:#fff}.bk-loading span{font-size:30px;animation:bk-pulse 1.2s ease-in-out infinite}.bk-loading b{letter-spacing:.08em;font-size:13px}.bk-loading small{color:#ffaaa0}@keyframes bk-pulse{50%{opacity:.45;transform:scale(.9)}}@media(prefers-reduced-motion:reduce){.bk-loading span{animation:none}}
+
+/* Keep native date controls readable on the dark background. */
+input[type="date"],input[type="month"],input[type="datetime-local"]{color-scheme:dark}
+input[type="date"]::-webkit-calendar-picker-indicator,input[type="month"]::-webkit-calendar-picker-indicator,input[type="datetime-local"]::-webkit-calendar-picker-indicator{filter:brightness(0) invert(1);opacity:1;cursor:pointer}
