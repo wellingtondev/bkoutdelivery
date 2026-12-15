@@ -52,7 +52,7 @@ export function inactivityAlerts(customers:CrmCustomer[],sales:CrmSale[],today:s
   const lastPurchase=latest.get(c.id);
   if(!lastPurchase)return [];
   const days=(now-Date.parse(lastPurchase))/86400000;
-  return days>=7?[{id:c.id,name:c.name,phone:c.phone,lastPurchase,days}]:[];
+  return days>=7?[{id:c.id,name:c.name,phone:c.phone,lastPurchase,days,productLabel:c.productTypes?.join(', ')||c.productType||'Não informado'}]:[];
  }).sort((a,b)=>b.days-a.days);
 }
 export function inactiveCustomers(customers:CrmCustomer[],sales:CrmSale[],today=saoPauloDay()):CrmCustomer[]{
