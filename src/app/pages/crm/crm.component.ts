@@ -13,7 +13,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { CrmService } from '../../core/crm.service';
-import { CrmSale, CrmCustomer, CustomerInput, SaleInput, inactiveCustomers, crmKey, customerStats, topProducts, topCustomers, saleOrderValue } from '../../core/crm';
+import { CrmSale, CrmCustomer, CustomerInput, SaleInput, purchaseIndex, crmKey, customerStats, topProducts, topCustomers, saleOrderValue } from '../../core/crm';
 import { recurringShipments, saoPauloDay } from '../../core/shipment-calendar';
 import { AddressAutocomplete, AddressSuggestion, addressSearchError } from '../../core/address-autocomplete';
 
@@ -55,7 +55,7 @@ export class CrmComponent implements OnDestroy {
  selectSaleDay(day:string){this.saleDay=day;this.month=day.slice(0,7);this.salesView='day';}
  moveSalesMonth(delta:number){const [y,m]=this.month.split('-').map(Number);const d=new Date(Date.UTC(y,m-1+delta,1));this.month=d.toISOString().slice(0,7);this.saleDay=this.month+'-01';}
  salesToday(){this.selectSaleDay(saoPauloDay());}
- get salesCalendar(){if(!/^\d{4}-\d{2}$/.test(this.month))return [];const [y,m]=this.month.split('-').map(Number);const first=new Date(Date.UTC(y,m-1,1)).getUTCDay();const length=new Date(Date.UTC(y,m,0)).getUTCDate();return [...Array(first).fill(null),...Array.from({length},(_,i)=>{const date=this.month+'-'+String(i+1).padStart(2,'0');return {date,day:i+1,count:this.monthSales.filter(s=>s.date===date).length};})];}
+ get salesCalendar(){if(!/^\d{4}-\d{2}$/.test(this.month))return [];const [y,m]=this.month.split('-').map(Number);const counts=new Map<string,number>();for(const sale of this.monthSales)counts.set(sale.date,(counts.get(sale.date)??0)+1);const first=new Date(Date.UTC(y,m-1,1)).getUTCDay();const length=new Date(Date.UTC(y,m,0)).getUTCDate();return [...Array(first).fill(null),...Array.from({length},(_,i)=>{const date=this.month+'-'+String(i+1).padStart(2,'0');return {date,day:i+1,count:counts.get(date)??0};})];}
  get filteredSales(){return this.salesView==='month'?this.monthSales:this.monthSales.filter(s=>s.date===this.activeSaleDay);}
  get filteredOrders(){return this.filteredSales.reduce((sum,s)=>sum+Math.round(s.orderValue*100),0)/100;}
  get filteredFees(){return this.filteredSales.reduce((sum,s)=>sum+Math.round(s.deliveryFee*100),0)/100;}
@@ -75,13 +75,34 @@ export class CrmComponent implements OnDestroy {
  }
  async copySaleMessage(textarea:HTMLTextAreaElement):Promise<void>{try{await navigator.clipboard.writeText(this.whatsappSaleText);this.copyStatus='Mensagem copiada! Cole no grupo de vendas.';}catch{textarea.focus();textarea.select();this.copyStatus='Selecionei o texto. Use Ctrl+C ou a opção Copiar do celular.';}}
  stockCategory(id:string):string{const c=this.crm.stockCategories().find(c=>c.id===id);const parent=this.crm.stockCategories().find(p=>p.id===c?.parentId);return c?(parent?parent.name+' / ':'')+c.name:'';}
- get monthSales(){return this.crm.sales().filter(s=>s.date.slice(0,7)===this.month).sort((a,b)=>b.date.localeCompare(a.date));}
+ private cachedSales?:CrmSale[];
+ private cachedMonth='';
+ private monthly:CrmSale[]=[];
+ get monthSales(){
+  const sales=this.crm.sales();
+  if(this.cachedSales!==sales||this.cachedMonth!==this.month){
+   this.cachedSales=sales;this.cachedMonth=this.month;
+   this.monthly=sales.filter(s=>s.date.slice(0,7)===this.month).sort((a,b)=>b.date.localeCompare(a.date));
+  }
+  return this.monthly;
+ }
  get monthlyOrders(){return this.monthSales.reduce((sum,s)=>sum+Math.round(s.orderValue*100),0)/100;}
  get monthlyFees(){return this.monthSales.reduce((sum,s)=>sum+Math.round(s.deliveryFee*100),0)/100;}
  get customerRanking(){return topCustomers(this.crm.customers(),this.crm.sales(),this.month);}
  get ranking(){return topProducts(this.crm.sales(),this.month);}
- stats(id:string){return customerStats(id,this.crm.sales(),this.month,this.today);}
- get inactive(){return inactiveCustomers(this.crm.customers(),this.crm.sales(),this.today);}
+ private statsSource?:CrmSale[];
+ private statsPeriod='';
+ private indexed=new Map<string,CrmSale[]>();
+ private statsCache=new Map<string,ReturnType<typeof customerStats>>();
+ stats(id:string){
+  const sales=this.crm.sales(),day=this.crm.alertDay(),period=this.month+day;
+  if(this.statsSource!==sales||this.statsPeriod!==period){
+   this.statsSource=sales;this.statsPeriod=period;this.indexed=purchaseIndex(sales,day);this.statsCache.clear();
+  }
+  if(!this.statsCache.has(id))this.statsCache.set(id,customerStats(id,this.indexed.get(id)??[],this.month,day));
+  return this.statsCache.get(id)!;
+ }
+ get inactive(){return this.crm.unread();}
  get neverPurchased(){return this.crm.customers().filter(c=>!this.stats(c.id).lastPurchase);}
  get orderTotal(){try{return saleOrderValue(this.sale.items);}catch{return null;}}
  get saleTotal(){const value=this.orderTotal;return value===null||!Number.isFinite(this.sale.deliveryFee)||this.sale.deliveryFee<0?null:(Math.round(value*100)+Math.round(this.sale.deliveryFee*100))/100;}

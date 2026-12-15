@@ -35,7 +35,30 @@ export function customerStats(customerId:string,sales:CrmSale[],month:string,tod
  const sum=(field:'orderValue'|'deliveryFee')=>selected.reduce((total,s)=>total+(Number.isFinite(s[field])?Math.round(s[field]*100):0),0)/100;
  return {lastPurchase,daysSincePurchase:lastPurchase?Math.floor((Date.parse(today+'T12:00:00Z')-Date.parse(lastPurchase+'T12:00:00Z'))/86400000):null,monthOrderValue:sum('orderValue'),monthDeliveryFee:sum('deliveryFee')};
 }
-export function inactiveCustomers(customers:CrmCustomer[],sales:CrmSale[],today=saoPauloDay()):CrmCustomer[]{return customers.filter(c=>{const days=customerStats(c.id,sales,today.slice(0,7),today).daysSincePurchase;return days!==null&&days>=7;}).sort((a,b)=>customerStats(b.id,sales,today.slice(0,7),today).daysSincePurchase!-customerStats(a.id,sales,today.slice(0,7),today).daysSincePurchase!);}
+export function purchaseIndex(sales:CrmSale[],today:string){
+ const index=new Map<string,CrmSale[]>();
+ for(const sale of sales){
+  if(sale.date>today||!validDeliveryDate(sale.date))continue;
+  const rows=index.get(sale.customerId)??[];
+  rows.push(sale);index.set(sale.customerId,rows);
+ }
+ return index;
+}
+export function inactivityAlerts(customers:CrmCustomer[],sales:CrmSale[],today:string){
+ const latest=new Map<string,string>();
+ for(const s of sales)if(s.date<=today&&validDeliveryDate(s.date)&&s.date>(latest.get(s.customerId)??''))latest.set(s.customerId,s.date);
+ const now=Date.parse(today);
+ return customers.flatMap(c=>{
+  const lastPurchase=latest.get(c.id);
+  if(!lastPurchase)return [];
+  const days=(now-Date.parse(lastPurchase))/86400000;
+  return days>=7?[{id:c.id,name:c.name,phone:c.phone,lastPurchase,days}]:[];
+ }).sort((a,b)=>b.days-a.days);
+}
+export function inactiveCustomers(customers:CrmCustomer[],sales:CrmSale[],today=saoPauloDay()):CrmCustomer[]{
+ const byId=new Map(customers.map(c=>[c.id,c]));
+ return inactivityAlerts(customers,sales,today).map(a=>byId.get(a.id)!);
+}
 export function topProducts(sales:CrmSale[],month:string):{name:string;quantity:number;revenue:number}[]{
  const groups=new Map<string,{name:string;quantity:number;revenue:number}>();
  for(const sale of sales.filter(s=>validDeliveryDate(s.date)&&s.date.slice(0,7)===month))for(const item of sale.items){if(!item.name?.trim()||!Number.isFinite(item.quantity)||!Number.isFinite(item.unitPrice))continue;const key=crmKey(item.name),row=groups.get(key)??{name:item.name.trim(),quantity:0,revenue:0};row.quantity+=item.quantity;row.revenue+=Math.round(item.unitPrice*100)*item.quantity;groups.set(key,row);}

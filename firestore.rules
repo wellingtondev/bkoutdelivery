@@ -33,6 +33,13 @@ service cloud.firestore {
         && request.resource.data.quantity is int && request.resource.data.quantity >= 0 && request.resource.data.quantity <= 1000000;
       allow delete: if role('STORE');
     }
+    match /users/{uid}/crmAlertReads/{customerId} {
+      allow read: if role('STORE') && request.auth.uid == uid;
+      allow create, update: if role('STORE') && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['lastPurchase'])
+        && request.resource.data.lastPurchase is string
+        && request.resource.data.lastPurchase.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}');
+    }
     match /crmCustomers/{customerId} {
       allow read: if role('STORE');
       allow create, update: if role('STORE')

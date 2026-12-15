@@ -82,3 +82,6 @@ Botão + do card abre dialog com variações, saldos e ações; listagem continu
 
 ## Reposição de estoque
 Seção compacta recolhível com contagem sempre visível, limite editável na sessão (padrão 3), lista global por menor saldo e destaque de zerados. Botão Repor abre modal do produto com inclusão de saldo da opção escolhida. Sem novas regras.
+
+## Notificações por usuário e desempenho — 15/12/2026
+Sininho e central compartilham alertas. Cada leitura grava a data da última compra em users/{uid}/crmAlertReads/{customerId}. O indicador de inativos continua independente das leituras. A nova compra inicia outro período. O calendário agrupa vendas por data e os cartões reaproveitam estatísticas por cliente. Build aprovado, 257 testes passaram com Firestore simulado, incluindo troca de conta e novo período. Mediana de 35 execuções locais de inactiveCustomers para 104 clientes e 114 vendas sintéticas caiu de 1,918 ms para 0,156 ms. Sem validação de produção ou publicação de regras. A nota da Vercel depende de novas visitas após o deploy.

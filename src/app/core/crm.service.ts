@@ -1,11 +1,11 @@
 import { normalizePayment } from './payment';
 import { saoPauloDay, validDeliveryDate } from './shipment-calendar';
 import type { PaymentMethod } from '../models/models';
-import { Injectable, signal } from '@angular/core';
+import { Injectable, signal, computed } from '@angular/core';
 import { onAuthStateChanged } from 'firebase/auth';
 import { collection, doc, getDoc, onSnapshot, runTransaction, Transaction } from 'firebase/firestore';
 import { auth, db } from './firebase';
-import { CrmCustomer, CrmSale, CustomerInput, SaleInput, crmKey, normalizeCustomer, normalizeSale } from './crm';
+import { CrmCustomer, CrmSale, CustomerInput, SaleInput, crmKey, inactivityAlerts, normalizeCustomer, normalizeSale } from './crm';
 @Injectable({providedIn:'root'})
 export class CrmService {
  readonly stockCategories=signal<{id:string;name:string;parentId:string}[]>([]);
@@ -16,11 +16,28 @@ export class CrmService {
  readonly flavors=signal<string[]>([]);
  readonly loading=signal(false);
  readonly error=signal('');
+ readonly alertDay=signal(saoPauloDay());
+ readonly readError=signal('');
+ private readonly receipts=signal(new Map<string,string>());
+ readonly allAlerts=computed(()=>inactivityAlerts(this.customers(),this.sales(),this.alertDay()));
+ readonly unread=computed(()=>this.allAlerts().filter(a=>this.receipts().get(a.id)!==a.lastPurchase));
+ async markRead(alert:{id:string;lastPurchase:string}){
+  const uid=this.uid(),generation=this.generation;
+  this.readError.set('');
+  try{
+   await runTransaction(db,async tx=>{
+    await this.requireStore(tx,uid);
+    this.checkSession(uid);
+    tx.set(doc(db,'users',uid,'crmAlertReads',alert.id),{lastPurchase:alert.lastPurchase});
+   });
+   if(generation===this.generation&&auth.currentUser?.uid===uid)this.receipts.set(new Map(this.receipts()).set(alert.id,alert.lastPurchase));
+  }catch{if(generation===this.generation)this.readError.set('Não foi possível marcar como lida. Confira a conexão e as permissões.');}
+ }
  private listeners:(()=>void)[]=[];
  private authListener:(()=>void)|null=null;
  private generation=0;
  private consumers=0;
- private clear():void{this.stockCategories.set([]);this.stockProducts.set([]);this.generation++;this.listeners.forEach(stop=>stop());this.listeners=[];this.customers.set([]);this.sales.set([]);this.flavors.set([]);this.productTypes.set([]);this.loading.set(false);}
+ private clear():void{this.receipts.set(new Map());this.readError.set('');this.alertDay.set(saoPauloDay());this.stockCategories.set([]);this.stockProducts.set([]);this.generation++;this.listeners.forEach(stop=>stop());this.listeners=[];this.customers.set([]);this.sales.set([]);this.flavors.set([]);this.productTypes.set([]);this.loading.set(false);}
  start():void{
   this.consumers++;
   if(this.authListener)return;
@@ -32,6 +49,10 @@ export class CrmService {
     const profile=await getDoc(doc(db,'users',user.uid));
     if(generation!==this.generation||auth.currentUser?.uid!==user.uid)return;
     if(profile.data()?.['role']!=='STORE'||profile.data()?.['active']===false)throw new Error('Acesso ao CRM permitido somente à loja ativa.');
+    this.listeners.push(onSnapshot(collection(db,'users',user.uid,'crmAlertReads'),snapshot=>{
+     if(generation!==this.generation||auth.currentUser?.uid!==user.uid)return;
+     this.receipts.set(new Map(snapshot.docs.map(d=>[d.id,String(d.data()['lastPurchase'])])));
+    },()=>{if(generation===this.generation)this.readError.set('Não foi possível carregar as notificações lidas.');}));
     const remaining=new Set(['crmCustomers','crmSales','crmFlavors','crmProductTypes','stockCategories','stockProducts']);
     for(const name of remaining){
      const stop=onSnapshot(collection(db,name),snapshot=>{
