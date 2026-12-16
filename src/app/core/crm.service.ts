@@ -118,6 +118,8 @@ export class CrmService {
    const product=data.items.map(item=>`${item.quantity} × ${item.name} — R$ ${item.unitPrice.toFixed(2).replace('.',',')} cada`).join('\n');
    this.checkSession(uid);const createdAt=new Date().toISOString();
    const link={shipmentId:selection.shipmentId,deliveryDate:selection.deliveryDate,deliveryId};
+   await this.adjustSaleStock(transaction,[],data.items);
+   this.checkSession(uid);
    transaction.set(saleRef,{...data,...link,createdAt});
    transaction.set(doc(db,'shipments',selection.shipmentId,'deliveries',deliveryId),{
     shipmentId:selection.shipmentId,deliveryDate:selection.deliveryDate,trackingCode,trackingToken:trackingCode,
@@ -161,6 +163,28 @@ export class CrmService {
   const uid=this.uid(),ref=doc(db,'stockProducts',id);
   await runTransaction(db,async tx=>{await this.requireStore(tx,uid);const product=await tx.get(ref);if(!product.exists())throw new Error('Produto não encontrado.');const current=product.data();const quantity=mode==='add'?current['quantity']+value:value;if(!Number.isSafeInteger(quantity)||quantity<0||quantity>1000000)throw new Error('Saldo fora do limite permitido.');this.checkSession(uid);tx.set(ref,{...current,quantity});});
  }
+ private async adjustSaleStock(tx:Transaction, before:CrmSale['items'], after:CrmSale['items']){
+  const changes=new Map<string,number>();
+  const collect=(items:CrmSale['items'],sign:number)=>{
+   for(const {stockProductId:id,quantity} of items){
+    if(id)changes.set(id,(changes.get(id)??0)+sign*quantity);
+   }
+  };
+  collect(before,1);
+  collect(after,-1);
+  // Read every balance before issuing any Firestore writes.
+  const rows=await Promise.all([...changes].filter(([,delta])=>delta!==0).map(async ([id,delta])=>{
+   const ref=doc(db,'stockProducts',id);
+   const product=(await tx.get(ref)).data();
+   if(!product)throw new Error('Produto ou variação excluído do estoque. Confira a venda antes de continuar.');
+   const balance=product['quantity'];
+   const name=[product['name'],product['variation']].filter(Boolean).join(' · ');
+   if(!Number.isSafeInteger(balance)||balance+delta>1000000)throw new Error('Saldo inválido para '+name+'.');
+   if(balance+delta<0)throw new Error('Estoque insuficiente para '+name+'. Saldo atual: '+balance+' un.');
+   return {ref,data:{...product,quantity:balance+delta}};
+  }));
+  for(const row of rows)tx.set(row.ref,row.data);
+ }
  async changeSale(id:string,input:SaleInput|null):Promise<void>{
   const uid=this.uid(),data=input?normalizeSale(input):null;
   if(!id||id.includes('/'))throw new Error('Venda inválida.');
@@ -178,6 +202,8 @@ export class CrmService {
    const trackingRef=token?doc(db,'tracking',token):null;
    const tracking=trackingRef?await tx.get(trackingRef):null;
    this.checkSession(uid);
+   await this.adjustSaleStock(tx,original['items']??[],data?.items??[]);
+   this.checkSession(uid);
    if(!data){tx.delete(ref);if(deliveryRef)tx.delete(deliveryRef);if(trackingRef)tx.delete(trackingRef);return;}
    const updated={...original,...data};if(data.paymentMethod&&data.paymentMethod!=='CREDIT')delete updated['installments'];tx.set(ref,updated);
    if(current&&deliveryRef){
@@ -192,6 +218,7 @@ export class CrmService {
   const data=normalizeSale(input),uid=this.uid(),ref=requestId?doc(db,'crmSales',requestId):doc(collection(db,'crmSales'));
   await runTransaction(db,async transaction=>{
    await this.requireStore(transaction,uid);const existing=await transaction.get(ref);if(existing.exists()){this.checkSession(uid);return;}const customer=await transaction.get(doc(db,'crmCustomers',data.customerId));if(!customer.exists())throw new Error('Selecione um cliente cadastrado.');
+   await this.adjustSaleStock(transaction,[],data.items);
    this.checkSession(uid);transaction.set(ref,{...data,createdAt:new Date().toISOString()});
   });
  }

@@ -1,13 +1,15 @@
 import { validDeliveryDate, saoPauloDay } from './shipment-calendar';
 export interface CrmCustomer {id:string;name:string;phone:string;address:string;productType:string;productTypes?:string[];deliveryNotes?:string;favoriteFlavors:string[];deliveryFee?:10|12|15;lat?:number;lng?:number;createdAt:string;}
 export type CustomerInput=Omit<CrmCustomer,'id'|'createdAt'>;
-export interface CrmSaleItem {name:string;quantity:number;unitPrice:number;}
+export interface CrmSaleItem {stockProductId?:string;name:string;quantity:number;unitPrice:number;}
 export interface CrmSale {paymentMethod?:'PIX'|'CASH'|'DEBIT'|'CREDIT';installments?:1|2|3;id:string;customerId:string;date:string;items:CrmSaleItem[];deliveryFee:number;orderValue:number;notes:string;createdAt:string;}
 export type SaleInput=Omit<CrmSale,'id'|'createdAt'|'orderValue'>;
 export const crmKey=(name:string):string=>name.trim().replace(/\s+/g,' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
 function text(value:unknown,max:number,label:string,required=true):string {if(typeof value!=='string'||value.trim().length>max||(required&&!value.trim()))throw new Error(`${label} inválido.`);return value.trim();}
 function money(value:number):number {if(!Number.isFinite(value)||value<0||value>10000000)throw new Error('Informe um valor válido entre zero e R$ 10.000.000.');return Math.round((value+Number.EPSILON)*100)/100;}
-export function normalizedItems(items:CrmSaleItem[]):CrmSaleItem[]{if(!Array.isArray(items)||!items.length||items.length>100)throw new Error('Informe de 1 a 100 itens.');return items.map(item=>{if(!Number.isInteger(item.quantity)||item.quantity<1||item.quantity>10000)throw new Error('A quantidade deve ser um número inteiro entre 1 e 10000.');return {name:text(item.name,160,'Nome do item'),quantity:item.quantity,unitPrice:money(item.unitPrice)};});}
+export function normalizedItems(items:CrmSaleItem[]):CrmSaleItem[]{if(!Array.isArray(items)||!items.length||items.length>100)throw new Error('Informe de 1 a 100 itens.');return items.map(item=>{if(!Number.isInteger(item.quantity)||item.quantity<1||item.quantity>10000)throw new Error('A quantidade deve ser um número inteiro entre 1 e 10000.');const id=item.stockProductId;
+ if(id!==undefined&&(typeof id!=='string'||!/^[a-zA-Z0-9_-]{1,128}$/.test(id)))throw new Error('Produto de estoque inválido.');
+ return {...(id?{stockProductId:id}:{}),name:text(item.name,id?263:160,'Nome do item'),quantity:item.quantity,unitPrice:money(item.unitPrice)};});}
 export function saleOrderValue(items:CrmSaleItem[]):number {const cents=normalizedItems(items).reduce((sum,item)=>sum+Math.round(item.unitPrice*100)*item.quantity,0);return money(cents/100);}
 export function normalizeCustomer(input:CustomerInput):CustomerInput{
  const phone=text(input.phone,30,'Telefone').replace(/\D/g,'');if(phone.length<10||phone.length>15)throw new Error('Informe o telefone com DDD.');

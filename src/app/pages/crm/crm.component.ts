@@ -74,6 +74,15 @@ export class CrmComponent implements OnDestroy {
   this.copyStatus='';dialog.showModal();
  }
  async copySaleMessage(textarea:HTMLTextAreaElement):Promise<void>{try{await navigator.clipboard.writeText(this.whatsappSaleText);this.copyStatus='Mensagem copiada! Cole no grupo de vendas.';}catch{textarea.focus();textarea.select();this.copyStatus='Selecionei o texto. Use Ctrl+C ou a opção Copiar do celular.';}}
+ stockMatches(query:string){
+  const key=crmKey(query.trim());
+  return this.crm.stockProducts().filter(p=>crmKey(p.name+' '+(p.variation??'')).includes(key)).slice(0,10);
+ }
+ setSaleItem(item:CrmSale['items'][number],name:string,id?:string){
+  item.name=name;
+  if(id)item.stockProductId=id;
+  else delete item.stockProductId;
+ }
  stockCategory(id:string):string{const c=this.crm.stockCategories().find(c=>c.id===id);const parent=this.crm.stockCategories().find(p=>p.id===c?.parentId);return c?(parent?parent.name+' / ':'')+c.name:'';}
  private cachedSales?:CrmSale[];
  private cachedMonth='';

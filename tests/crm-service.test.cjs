@@ -44,3 +44,32 @@ test('CRM reads are account specific, persist across sessions and expire after a
  await h.change({uid:'store'});populate();h.listeners.filter(l=>l.ref.path==='users/store/crmAlertReads').at(-1).ok({docs:[{id:'c',data:()=>saved}]});
  assert.equal(c.unread().length,0);c.sales.set([{...sale,date:'2026-12-09'}]);assert.equal(c.unread().length,0);c.alertDay.set('2026-12-16');assert.equal(c.unread().length,1);c.stop();
 });
+
+test('Stock linked items aggregate, retry once, change variation and refund on deletion',async()=>{
+ const h=setup(),a='stockProducts/a',b='stockProducts/b',id='stock-sale-123456789';
+ h.records.set(a,{name:'A',quantity:5,variation:'Uva'});
+ h.records.set(b,{name:'A',quantity:4,variation:'Laranja'});
+ const row={...sale.items[0],stockProductId:'a',quantity:2};
+ const input={...sale,items:[row,row,sale.items[0]]};
+ await h.service.createSale(input,id);
+ await h.service.createSale(input,id);
+ assert.equal(h.records.get(a).quantity,1);
+ await h.service.changeSale(id,{...sale,items:[row,{...row,stockProductId:'b'}]});
+ assert.equal(h.records.get(a).quantity,3);
+ assert.equal(h.records.get(b).quantity,2);
+ await h.service.changeSale(id,null);
+ assert.equal(h.records.get(a).quantity,5);
+ assert.equal(h.records.get(b).quantity,4);
+});
+test('Stock checks before delivery and refunds linked sale',async()=>{
+ const h=linkedSetup(),path='stockProducts/a',id='stock-linked-123456';
+ h.records.set(path,{name:'A',quantity:3});
+ const row={...sale.items[0],stockProductId:'a'};
+ await assert.rejects(()=>h.service.createSaleWithDelivery({...sale,items:[row,row]},selection,id),/insuficiente/);
+ assert.equal(h.writes.length,0);
+ await h.service.createSaleWithDelivery({...sale,items:[row]},selection,id);
+ assert.equal(h.records.get(path).quantity,0);
+ await assert.rejects(()=>h.service.changeSale(id,{...sale,items:[row,row]}),/insuficiente/);
+ await h.service.changeSale(id,null);
+ assert.equal(h.records.get(path).quantity,3);
+});
