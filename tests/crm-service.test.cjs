@@ -73,3 +73,13 @@ test('Stock checks before delivery and refunds linked sale',async()=>{
  await h.service.changeSale(id,null);
  assert.equal(h.records.get(path).quantity,3);
 });
+
+test('CRM alerts include all registered flavors and handle older profiles',()=>{
+ const c=setup().service;
+ c.alertDay.set('2026-01-10');
+ c.sales.set([sale]);
+ for(const [favoriteFlavors,label] of [[['Uva','Morango'],'Uva, Morango'],[[],''],[undefined,'']]){
+  c.customers.set([{...customer,id:'c',favoriteFlavors}]);
+  assert.equal(c.unread()[0].flavorLabel,label);
+ }
+});
