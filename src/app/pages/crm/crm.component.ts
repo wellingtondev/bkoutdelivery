@@ -42,13 +42,33 @@ export class CrmComponent implements OnDestroy {
  private addressApi=new AddressAutocomplete();private addressRequest?:AbortController;private addressTimer?:ReturnType<typeof setTimeout>;private destroyed=false;
  constructor(public readonly crm:CrmService,public readonly auth:AuthService,public readonly deliveryService:DeliveryService,private readonly router:Router,public zones?:DeliveryZonesService){this.crm.start();}
  feeFor(c:CustomerInput):number|null{if(c.deliveryFee!==undefined)return c.deliveryFee;const zones=this.zones?.config();return zones&&c.lat!==undefined&&c.lng!==undefined?deliveryFeeForPoint({lat:c.lat,lng:c.lng},zones)?.fee??null:null;}
- selectSaleCustomer(id:string):void{this.sale.customerId=id;const c=this.crm.customers().find(c=>c.id===id);this.sale.deliveryFee=c?this.feeFor(c)??0:0;}
+ selectSaleCustomer(id:string):void{this.resetLookup();this.saleSearch='';this.sale.customerId=id;const c=this.crm.customers().find(c=>c.id===id);this.sale.deliveryFee=c?this.feeFor(c)??0:0;}
  typesFor(c:CustomerInput):string[]{return c.productTypes??(c.productType?[c.productType]:[]);}
  toggleProductType(name:string):void{const selected=this.typesFor(this.customer);this.customer.productTypes=selected.includes(name)?selected.filter(v=>v!==name):[...selected,name];this.customer.productType=this.customer.productTypes[0]??'';}
  private emptyCustomer():CustomerInput{return {name:'',phone:'',address:'',deliveryNotes:'',productType:'',productTypes:[],favoriteFlavors:[]};}
  private emptySale():SaleInput{return {customerId:'',date:saoPauloDay(),items:[{name:'',quantity:1,unitPrice:0}],deliveryFee:0,notes:''};}
  selectTab(tab:Tab):void{this.tab=tab;this.feedback.set('');this.today=saoPauloDay();}
  get customers(){const q=this.search.trim().toLocaleLowerCase('pt-BR');return this.crm.customers().filter(c=>!q||[c.name,c.phone,...this.typesFor(c),c.address].some(v=>v.toLocaleLowerCase('pt-BR').includes(q)));}
+ lookupOpen=false;
+ activeResult=-1;
+ resetLookup(open=false){this.lookupOpen=open;this.activeResult=-1;}
+ lookupKey(event:KeyboardEvent){
+  if(event.isComposing)return;
+  if(event.key==='Escape'){this.resetLookup();return;}
+  if(!['ArrowDown','ArrowUp','Enter'].includes(event.key))return;
+  event.preventDefault();
+  const rows=this.saleCustomers.slice(0,10);
+  if(!rows.length)return;
+  if(event.key==='Enter'){
+   if(this.lookupOpen&&rows[this.activeResult])this.selectSaleCustomer(rows[this.activeResult].id);
+   return;
+  }
+  this.lookupOpen=true;
+  this.activeResult=event.key==='ArrowDown'?(this.activeResult+1)%rows.length:
+   (this.activeResult<=0?rows.length-1:this.activeResult-1);
+  const index=this.activeResult;
+  requestAnimationFrame(()=>document.getElementById('buyer-'+index)?.scrollIntoView({block:'nearest'}));
+ }
  get selectedSaleCustomer(){return this.crm.customers().find(c=>c.id===this.sale.customerId);}
  get saleCustomers(){
   const query=crmKey(this.saleSearch);
