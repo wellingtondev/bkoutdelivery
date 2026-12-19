@@ -15,3 +15,5 @@
 .sale-message-dialog{width:min(640px,calc(100% - 32px))}.sale-message-dialog textarea{min-height:300px}
 
 .customer-grid{align-items:start}.customer-card{padding:18px 22px}.customer-card>summary{list-style:none;cursor:pointer;min-height:52px}.customer-card>summary::-webkit-details-marker{display:none}.customer-expand:before{content:"＋";font-size:22px;color:#ff968d}.customer-card[open] .customer-expand:before{content:"−"}.customer-expanded{padding-top:16px;margin-top:16px;border-top:1px solid #303036}.customer-expanded>.edit{display:block;margin-left:auto}.customer-card .customer-title h3{overflow-wrap:anywhere}.customer-card .customer-address{min-height:0}@media(max-width:760px){.customer-card{padding:16px}.customer-card .customer-title{gap:10px}}
+
+.sale-contact,.sale-results{display:grid;gap:6px;margin-top:6px;overflow-wrap:anywhere}.sale-contact .link{justify-self:start}.sale-results{max-height:260px;overflow:auto}.sale-results .btn{text-align:left;justify-content:flex-start;white-space:normal}

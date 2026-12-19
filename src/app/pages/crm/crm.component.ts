@@ -49,7 +49,20 @@ export class CrmComponent implements OnDestroy {
  private emptySale():SaleInput{return {customerId:'',date:saoPauloDay(),items:[{name:'',quantity:1,unitPrice:0}],deliveryFee:0,notes:''};}
  selectTab(tab:Tab):void{this.tab=tab;this.feedback.set('');this.today=saoPauloDay();}
  get customers(){const q=this.search.trim().toLocaleLowerCase('pt-BR');return this.crm.customers().filter(c=>!q||[c.name,c.phone,...this.typesFor(c),c.address].some(v=>v.toLocaleLowerCase('pt-BR').includes(q)));}
- get saleCustomers(){const q=this.saleSearch.trim().toLocaleLowerCase('pt-BR');return this.crm.customers().filter(c=>!q||c.id===this.sale.customerId||c.name.toLocaleLowerCase('pt-BR').includes(q)||c.phone.includes(q));}
+ get selectedSaleCustomer(){return this.crm.customers().find(c=>c.id===this.sale.customerId);}
+ get saleCustomers(){
+  const query=crmKey(this.saleSearch);
+  if(!query)return [];
+  const digits=/^[+()0-9 .-]+$/.test(query)?query.replace(/\D/g,''):'';
+  const matches:CrmCustomer[]=[];
+  for(const customer of this.crm.customers()){
+   if(crmKey(customer.name).includes(query)||(digits&&customer.phone.replace(/\D/g,'').includes(digits))){
+    matches.push(customer);
+    if(matches.length===11)break;
+   }
+  }
+  return matches;
+ }
  salesView:'day'|'month'='day';saleDay=saoPauloDay();
  get activeSaleDay(){return this.saleDay.slice(0,7)===this.month?this.saleDay:this.month+'-01';}
  selectSaleDay(day:string){this.saleDay=day;this.month=day.slice(0,7);this.salesView='day';}

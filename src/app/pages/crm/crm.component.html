@@ -32,7 +32,24 @@
  }
  @if(tab==='sales'){
   <div class="section-heading"><div><h2>{{editingSaleId?'Alterar venda':'Registrar venda'}}</h2><p class="muted">Selecione uma sugestão para dar baixa no estoque ou digite um item manual.</p></div></div>
-  <section #saleEditor class="editor card sale-editor">@if(editingSaleId){<button type="button" class="link" [disabled]="saving()" (click)="cancelSaleEdit()">Cancelar alteração</button>}<form (ngSubmit)="saveSale()"><fieldset [disabled]="saving()||crm.loading()"><div class="form-grid"><div><label>Buscar cliente<input name="saleSearch" type="search" [(ngModel)]="saleSearch" placeholder="Nome ou telefone"></label><label>Cliente<select [disabled]="!!editingSaleId" name="saleCustomer" [ngModel]="sale.customerId" (ngModelChange)="selectSaleCustomer($event)" required><option value="">Selecione um cliente</option>@for(c of saleCustomers;track c.id){<option [value]="c.id">{{c.name}} · {{c.phone}}</option>}</select></label></div><label>Data da compra<input name="saleDate" type="date" [(ngModel)]="sale.date" [max]="today" required></label></div>
+  <section #saleEditor class="editor card sale-editor">@if(editingSaleId){<button type="button" class="link" [disabled]="saving()" (click)="cancelSaleEdit()">Cancelar alteração</button>}<form (ngSubmit)="saveSale()"><fieldset [disabled]="saving()||crm.loading()"><div class="form-grid"><div>@if(sale.customerId){
+  <span>Cliente</span>
+  <div class="sale-contact">
+   @if(selectedSaleCustomer;as c){<strong>{{c.name}} · {{c.phone}}</strong>}@else{<span>Cliente indisponível</span>}
+   @if(!editingSaleId){<button type="button" class="link" (click)="selectSaleCustomer('');saleSearch=''">Trocar cliente</button>}
+  </div>
+ }@else{
+  <label>Buscar cliente<input name="saleSearch" type="search" [(ngModel)]="saleSearch" autocomplete="off" placeholder="Digite o nome ou telefone" (keydown.enter)="$event.preventDefault()"></label>
+  @if(saleSearch.trim()){
+   @let results = saleCustomers;
+   <div class="sale-results" role="group" aria-label="Clientes encontrados">
+    @for(c of results.slice(0,10);track c.id){
+     <button type="button" class="btn secondary" (click)="selectSaleCustomer(c.id);saleSearch=''">{{c.name}} · {{c.phone}}</button>
+    }@empty{<small role="status">Nenhum cliente encontrado.</small>}
+    @if(results.length>10){<small>Mostrando os 10 primeiros. Digite mais para refinar a busca.</small>}
+   </div>
+  }
+ }</div><label>Data da compra<input name="saleDate" type="date" [(ngModel)]="sale.date" [max]="today" required></label></div>
    @if(!editingSaleId){<label>Deseja criar uma entrega?<select name="createDelivery" [(ngModel)]="createDelivery" required><option [ngValue]="null">Selecione Sim ou Não</option><option [ngValue]="true">Sim, criar entrega na remessa</option><option [ngValue]="false">Não, registrar somente a venda</option></select></label>@if(createDelivery===false){<p class="muted">Será registrada apenas a venda. Nenhuma entrega será criada ou vinculada; uma entrega cadastrada manualmente permanece como está.</p>}}
    @if(!editingSaleId&&createDelivery===true){<div class="form-grid"><label>Remessa da entrega<select name="shipment" [(ngModel)]="shipmentId" required><option value="">Selecione a remessa</option>@for(shipment of shipmentOptions;track shipment.id){<option [value]="shipment.id">{{shipment.time}} · diária</option>}</select></label><label>Dia da entrega<input name="deliveryDate" type="date" [(ngModel)]="deliveryDate" [min]="today" required></label></div>
    @if(deliveryService.error()){<p class="notice error">{{deliveryService.error()}}</p>}
