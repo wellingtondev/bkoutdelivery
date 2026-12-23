@@ -38,3 +38,5 @@
 .sale-item>div label{margin-bottom:5px}
 .sale-item .remove-item{margin-top:26px;height:44px}
 @media(max-width:760px){.sale-header{grid-template-columns:minmax(0,1fr)}.sale-item>div:first-child{grid-column:1/-1;min-width:0}}
+
+.sale-destination{display:grid;gap:10px;background:#111115;border:1px solid #303039;border-radius:12px;padding:16px;margin-bottom:18px;overflow-wrap:anywhere}.sale-destination label{margin:0}.sale-destination .link{justify-self:start}.sale-destination small{color:#bbbaca}

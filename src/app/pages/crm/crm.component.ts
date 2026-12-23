@@ -31,23 +31,47 @@ export class CrmComponent implements OnDestroy {
  customer:CustomerInput=this.emptyCustomer();
  sale:SaleInput=this.emptySale();
  editingSaleId='';
- editSale(s:CrmSale):void{if(this.saving())return;this.paymentMethod=s.paymentMethod??'PIX';this.installments=s.installments??1;this.editingSaleId=s.id;this.sale={customerId:s.customerId,date:s.date,items:s.items.map(i=>({...i})),deliveryFee:s.deliveryFee,notes:s.notes};this.saleSearch='';this.feedback.set('Editando venda. A entrega vinculada também será atualizada.');}
+ editSale(s:CrmSale):void{if(this.saving())return;this.changeDestination(false);this.paymentMethod=s.paymentMethod??'PIX';this.installments=s.installments??1;this.editingSaleId=s.id;this.sale={customerId:s.customerId,date:s.date,items:s.items.map(i=>({...i})),deliveryFee:s.deliveryFee,notes:s.notes};this.saleSearch='';this.feedback.set('Editando venda. A entrega vinculada também será atualizada.');}
  cancelSaleEdit():void{this.editingSaleId='';this.sale=this.emptySale();this.feedback.set('');}
  async deleteSale(s:CrmSale):Promise<void>{if(this.saving()||!window.confirm('Excluir a venda de '+this.customerName(s.customerId)+'? A entrega vinculada e o link de acompanhamento também serão excluídos. Os totais serão recalculados.'))return;this.saving.set(true);try{await this.crm.changeSale(s.id,null);if(this.editingSaleId===s.id)this.cancelSaleEdit();this.feedback.set('Venda excluída.');}catch(error){this.feedback.set(this.message(error));}finally{this.saving.set(false);}}
 
  createDelivery:boolean|null=null;
+ destination?:Pick<CustomerInput,'address'|'lat'|'lng'|'deliveryNotes'>;
+ manualDestination=false;
+ needsFee=false;
+ private originalFee=0;
+ changeDestination(enabled:boolean){
+  if(this.destination){this.cancelAddress();this.sale.deliveryFee=this.originalFee;}
+  this.originalFee=this.sale.deliveryFee;
+  this.manualDestination=false;
+  this.destination=enabled?{address:''}:undefined;
+  this.needsFee=enabled;
+  if(enabled){this.cancelAddress();this.addressStatus.set('');this.sale.deliveryFee=0;}
+ }
+ typeDestination(address:string){
+  this.destination={address,deliveryNotes:this.destination?.deliveryNotes};
+  this.sale.deliveryFee=0;
+  this.needsFee=true;
+  this.cancelAddress();
+  this.addressStatus.set('');
+  if(!this.manualDestination&&address.trim().length>=3)
+   this.addressTimer=setTimeout(()=>void this.searchAddress(address),450);
+ }
+ get destinationInvalid(){
+  return !!this.destination&&(!this.destination.address.trim()||(!this.manualDestination&&this.destination.lat===undefined)||this.needsFee);
+ }
  shipmentId='';deliveryDate=saoPauloDay();paid=false;paymentMethod:PaymentMethod='PIX';installments:1|2|3=1;private saleRequestId='';
  get shipmentOptions(){return recurringShipments(this.deliveryService.shipments());}
  shareText='🐺 Blackout Delivery — Olá! Como podemos ajudar?';
  private addressApi=new AddressAutocomplete();private addressRequest?:AbortController;private addressTimer?:ReturnType<typeof setTimeout>;private destroyed=false;
  constructor(public readonly crm:CrmService,public readonly auth:AuthService,public readonly deliveryService:DeliveryService,private readonly router:Router,public zones?:DeliveryZonesService){this.crm.start();}
  feeFor(c:CustomerInput):number|null{if(c.deliveryFee!==undefined)return c.deliveryFee;const zones=this.zones?.config();return zones&&c.lat!==undefined&&c.lng!==undefined?deliveryFeeForPoint({lat:c.lat,lng:c.lng},zones)?.fee??null:null;}
- selectSaleCustomer(id:string):void{this.resetLookup();this.saleSearch='';this.sale.customerId=id;const c=this.crm.customers().find(c=>c.id===id);this.sale.deliveryFee=c?this.feeFor(c)??0:0;}
+ selectSaleCustomer(id:string):void{this.changeDestination(false);this.resetLookup();this.saleSearch='';this.sale.customerId=id;const c=this.crm.customers().find(c=>c.id===id);this.sale.deliveryFee=c?this.feeFor(c)??0:0;}
  typesFor(c:CustomerInput):string[]{return c.productTypes??(c.productType?[c.productType]:[]);}
  toggleProductType(name:string):void{const selected=this.typesFor(this.customer);this.customer.productTypes=selected.includes(name)?selected.filter(v=>v!==name):[...selected,name];this.customer.productType=this.customer.productTypes[0]??'';}
  private emptyCustomer():CustomerInput{return {name:'',phone:'',address:'',deliveryNotes:'',productType:'',productTypes:[],favoriteFlavors:[]};}
  private emptySale():SaleInput{return {customerId:'',date:saoPauloDay(),items:[{name:'',quantity:1,unitPrice:0}],deliveryFee:0,notes:''};}
- selectTab(tab:Tab):void{this.tab=tab;this.feedback.set('');this.today=saoPauloDay();}
+ selectTab(tab:Tab):void{if(tab!==this.tab){this.cancelAddress();this.addressStatus.set('');}this.tab=tab;this.feedback.set('');this.today=saoPauloDay();}
  get customers(){const q=this.search.trim().toLocaleLowerCase('pt-BR');return this.crm.customers().filter(c=>!q||[c.name,c.phone,...this.typesFor(c),c.address].some(v=>v.toLocaleLowerCase('pt-BR').includes(q)));}
  lookupOpen=false;
  activeResult=-1;
@@ -192,8 +216,9 @@ export class CrmComponent implements OnDestroy {
    if(this.createDelivery===null)throw new Error('Informe se deseja criar uma entrega.');
    this.saleRequestId ||= crypto.randomUUID();
    if(!this.createDelivery){await this.crm.createSale(this.sale,this.saleRequestId);this.sale=this.emptySale();this.saleSearch='';this.saleRequestId='';this.createDelivery=null;this.feedback.set('Venda registrada no CRM, sem criar entrega.');return;}
-   const result=await this.crm.createSaleWithDelivery(this.sale,{shipmentId:this.shipmentId,deliveryDate:this.deliveryDate,paid:this.paid,paymentMethod:this.paymentMethod,installments:this.installments},this.saleRequestId);
-   this.sale=this.emptySale();this.saleSearch='';this.saleRequestId='';this.createDelivery=null;
+   if(this.destinationInvalid)throw new Error('Confira o endereço e a taxa desta entrega.');
+   const result=await this.crm.createSaleWithDelivery(this.sale,{destination:this.destination,shipmentId:this.shipmentId,deliveryDate:this.deliveryDate,paid:this.paid,paymentMethod:this.paymentMethod,installments:this.installments},this.saleRequestId);
+   this.changeDestination(false);this.sale=this.emptySale();this.saleSearch='';this.saleRequestId='';this.createDelivery=null;
    this.feedback.set('Venda e entrega registradas na remessa selecionada.');
    try{await this.router.navigate(['/loja'],{queryParams:{date:result.deliveryDate,shipment:result.shipmentId}});}catch{this.feedback.set('Venda e entrega salvas. Abra o painel da loja para consultar a remessa.');}
   }catch(error){this.feedback.set(this.message(error));}finally{this.saving.set(false);}
@@ -203,7 +228,13 @@ export class CrmComponent implements OnDestroy {
  addressChanged(value:string):void{this.customer.address=value;delete this.customer.deliveryFee;delete this.customer.lat;delete this.customer.lng;this.cancelAddress();this.addressStatus.set('');if(this.manualAddress||value.trim().length<3)return;this.addressTimer=setTimeout(()=>{void this.searchAddress(value);},450);}
  private cancelAddress():void{if(this.addressTimer)clearTimeout(this.addressTimer);this.addressTimer=undefined;this.addressRequest?.abort();this.addressRequest=undefined;this.suggestions.set([]);this.addressApi.reset();}
  private async searchAddress(value:string):Promise<void>{const request=new AbortController();this.addressRequest=request;this.addressStatus.set('Buscando no Google Maps…');try{const suggestions=await this.addressApi.suggest(value,request.signal);if(this.destroyed||request.signal.aborted||this.addressRequest!==request)return;this.suggestions.set(suggestions);this.addressStatus.set(suggestions.length?'Selecione o endereço abaixo.':'Nenhum endereço encontrado. Você pode usar o cadastro manual.');}catch(error){if(!request.signal.aborted&&!this.destroyed)this.addressStatus.set(addressSearchError(error));}}
- async chooseAddress(suggestion:AddressSuggestion):Promise<void>{this.addressRequest?.abort();const request=new AbortController();this.addressRequest=request;this.suggestions.set([]);this.addressStatus.set('Confirmando endereço…');try{const point=await this.addressApi.select(suggestion,request.signal);if(this.destroyed||request.signal.aborted||this.addressRequest!==request)return;this.customer.address=point.label;this.customer.lat=point.lat;this.customer.lng=point.lng;this.addressStatus.set('Endereço localizado pelo Google Maps.');}catch(error){if(!request.signal.aborted&&!this.destroyed)this.addressStatus.set(addressSearchError(error));}}
+ async chooseAddress(suggestion:AddressSuggestion,temporary=false):Promise<void>{this.addressRequest?.abort();const request=new AbortController();this.addressRequest=request;this.suggestions.set([]);this.addressStatus.set('Confirmando endereço…');try{const point=await this.addressApi.select(suggestion,request.signal);if(this.destroyed||request.signal.aborted||this.addressRequest!==request)return;if(temporary&&this.destination){
+   this.destination={...this.destination,address:point.label,lat:point.lat,lng:point.lng};
+   const zones=this.zones?.config();
+   const fee=zones?deliveryFeeForPoint({lat:point.lat,lng:point.lng},zones)?.fee:null;
+   this.needsFee=fee==null;
+   this.sale.deliveryFee=fee??0;
+  }else if(!temporary){this.customer.address=point.label;this.customer.lat=point.lat;this.customer.lng=point.lng;}this.addressStatus.set('Endereço localizado pelo Google Maps.');}catch(error){if(!request.signal.aborted&&!this.destroyed)this.addressStatus.set(addressSearchError(error));}}
  whatsapp(phone:string,message='Olá! Aqui é a Blackout Delivery 🐺. Como podemos ajudar?'):string|null{let number=phone.replace(/\D/g,'');if(number.length===10||number.length===11)number='55'+number;if(!/^55[1-9]\d\d{8,9}$/.test(number))return null;return 'https://wa.me/'+number+'?text='+encodeURIComponent(message);}
  private message(error:unknown):string{return error instanceof Error?error.message:'Não foi possível salvar. Tente novamente.';}
  ngOnDestroy():void{this.destroyed=true;this.cancelAddress();this.crm.stop();}

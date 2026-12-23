@@ -63,11 +63,32 @@
   </div>
  }
  </div><label>Data da compra<input name="saleDate" type="date" [(ngModel)]="sale.date" [max]="today" required></label></div>
-   @if(!editingSaleId){<label>Deseja criar uma entrega?<select name="createDelivery" [(ngModel)]="createDelivery" required><option [ngValue]="null">Selecione Sim ou Não</option><option [ngValue]="true">Sim, criar entrega na remessa</option><option [ngValue]="false">Não, registrar somente a venda</option></select></label>@if(createDelivery===false){<p class="muted">Será registrada apenas a venda. Nenhuma entrega será criada ou vinculada; uma entrega cadastrada manualmente permanece como está.</p>}}
+   @if(!editingSaleId){
+    @if(selectedSaleCustomer;as buyer){
+     <div class="sale-destination">
+      <small>Endereço cadastrado</small>
+      <div>{{buyer.address}}</div>
+      @if(buyer.deliveryNotes&&!destination){<small>{{buyer.deliveryNotes}}</small>}
+      @if(createDelivery!==false){
+       <button type="button" class="link" (click)="createDelivery=true;changeDestination(!destination)">{{destination?'Usar endereço cadastrado':'Alterar só nesta entrega'}}</button>
+      }
+      @if(destination;as dest){
+       <label>Endereço desta entrega<input name="temporaryAddress" [ngModel]="dest.address" (ngModelChange)="typeDestination($event)" maxlength="500" required autocomplete="off" placeholder="Rua, número e bairro"></label>
+       @if(suggestions().length){<div class="suggestions">@for(s of suggestions();track s.id){<button type="button" (click)="chooseAddress(s,true)">{{s.label}}</button>}<small>Google Maps</small></div>}
+       <small role="status">{{addressStatus()}}</small>
+       <label class="check"><input type="checkbox" name="manualDestination" [ngModel]="manualDestination" (ngModelChange)="manualDestination=$event;typeDestination(dest.address)">Informar endereço manualmente</label>
+       @if(manualDestination){<small>Sem coordenadas, o rastreamento ficará sem rota.</small>}
+       <label>Observação para o motoboy<input name="temporaryNotes" [(ngModel)]="dest.deliveryNotes" maxlength="500" placeholder="Apartamento, bloco ou referência"></label>
+       @if(needsFee){<small>Selecione uma sugestão ou informe a taxa no campo de entrega abaixo.</small>}
+       @else{<strong>Taxa desta entrega {{sale.deliveryFee | currency:'BRL':'symbol':'1.2-2':'pt-BR'}}</strong>}
+      }
+     </div>
+    }
+    <label>Deseja criar uma entrega?<select name="createDelivery" [(ngModel)]="createDelivery" (ngModelChange)="$event!==true && changeDestination(false)" required><option [ngValue]="null">Selecione Sim ou Não</option><option [ngValue]="true">Sim, criar entrega na remessa</option><option [ngValue]="false">Não, registrar somente a venda</option></select></label>@if(createDelivery===false){<p class="muted">Será registrada apenas a venda. Nenhuma entrega será criada ou vinculada; uma entrega cadastrada manualmente permanece como está.</p>}}
    @if(!editingSaleId&&createDelivery===true){<div class="form-grid"><label>Remessa da entrega<select name="shipment" [(ngModel)]="shipmentId" required><option value="">Selecione a remessa</option>@for(shipment of shipmentOptions;track shipment.id){<option [value]="shipment.id">{{shipment.time}} · diária</option>}</select></label><label>Dia da entrega<input name="deliveryDate" type="date" [(ngModel)]="deliveryDate" [min]="today" required></label></div>
    @if(deliveryService.error()){<p class="notice error">{{deliveryService.error()}}</p>}
    @if(!shipmentOptions.length){<p class="notice">Cadastre um horário de remessa no painel da loja antes de lançar a venda.</p>}
-   <p class="muted">Nome, telefone, endereço e localização serão preenchidos com o cadastro do cliente. Sem coordenadas, a entrega será manual e o tracking não terá rota até informar o ponto.</p>
+   <p class="muted">{{destination?'O novo endereço será usado somente nesta entrega.':'A entrega usará o endereço cadastrado do cliente.'}}</p>
    <label class="check"><input type="checkbox" name="salePaid" [(ngModel)]="paid">Pedido e entrega já estão pagos</label>
    }
    <div class="form-grid"><label>Forma de pagamento<select name="salePayment" [(ngModel)]="paymentMethod"><option value="PIX">Pix</option><option value="CASH">Dinheiro</option><option value="DEBIT">Débito</option><option value="CREDIT">Crédito</option></select></label>@if(paymentMethod==='CREDIT'){<label>Parcelas<select name="saleInstallments" [(ngModel)]="installments"><option [ngValue]="1">1x</option><option [ngValue]="2">2x</option><option [ngValue]="3">3x</option></select></label>}</div>
@@ -85,9 +106,9 @@
   }
  }
  </div><label>Quantidade<input [name]="'itemQty'+$index" type="number" min="1" step="1" [(ngModel)]="item.quantity" required></label><label>Valor unitário (R$)<input [name]="'itemPrice'+$index" type="number" min="0" step="0.01" [(ngModel)]="item.unitPrice" required></label><button type="button" class="remove-item" [disabled]="sale.items.length===1" [attr.aria-label]="'Remover item '+($index+1)" (click)="removeItem($index)">×</button></div>}</div>
-   <div class="form-grid"><label>Valor da entrega combinado (R$)<input name="deliveryFee" type="number" min="0" step="0.01" [(ngModel)]="sale.deliveryFee" required></label><label>Observação da venda<textarea name="saleNotes" [(ngModel)]="sale.notes" maxlength="500" rows="2" placeholder="Informações adicionais da compra"></textarea></label></div>
+   <div class="form-grid"><label>Valor da entrega combinado (R$)<input name="deliveryFee" type="number" min="0" step="0.01" [(ngModel)]="sale.deliveryFee" (ngModelChange)="needsFee=false" required></label><label>Observação da venda<textarea name="saleNotes" [(ngModel)]="sale.notes" maxlength="500" rows="2" placeholder="Informações adicionais da compra"></textarea></label></div>
    <div class="sale-total"><div><small>Valor do pedido · soma dos itens</small><strong>{{orderTotal===null?'Preencha os itens':(orderTotal | currency:'BRL':'symbol':'1.2-2':'pt-BR')}}</strong></div><div><small>Total com entrega</small><strong>{{saleTotal===null?'—':(saleTotal | currency:'BRL':'symbol':'1.2-2':'pt-BR')}}</strong></div></div>
-   <button type="submit" class="btn fit" [disabled]="!sale.customerId||saleTotal===null||(!editingSaleId&&(createDelivery===null||(createDelivery===true&&(!shipmentId||!deliveryDate||deliveryService.loading()||!!deliveryService.error()))))">{{saving()?'Salvando…':editingSaleId?'Salvar alterações':createDelivery===true?'Registrar venda e criar entrega':'Registrar venda'}}</button></fieldset></form></section>
+   <button type="submit" class="btn fit" [disabled]="!sale.customerId||destinationInvalid||saleTotal===null||(!editingSaleId&&(createDelivery===null||(createDelivery===true&&(!shipmentId||!deliveryDate||deliveryService.loading()||!!deliveryService.error()))))">{{saving()?'Salvando…':editingSaleId?'Salvar alterações':createDelivery===true?'Registrar venda e criar entrega':'Registrar venda'}}</button></fieldset></form></section>
   <div class="section-heading"><h2>Fechamento de vendas</h2><div class="sale-actions"><button class="link" aria-label="Mês anterior" (click)="moveSalesMonth(-1)">‹</button><label>Mês<input type="month" [(ngModel)]="month"></label><button class="link" aria-label="Próximo mês" (click)="moveSalesMonth(1)">›</button><button class="link" (click)="salesToday()">Hoje</button></div></div>
   <div class="sales-closing"><section class="card"><h3>Calendário de vendas</h3><p class="muted">Selecione um dia para consultar suas vendas.</p><div class="sales-calendar">@for(label of ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];track label){<small>{{label}}</small>}@for(day of salesCalendar;track $index){@if(day){<button type="button" [class.selected]="salesView==='day'&&day.date===activeSaleDay" [attr.aria-pressed]="salesView==='day'&&day.date===activeSaleDay" [attr.aria-label]="day.date+': '+day.count+' vendas'" (click)="selectSaleDay(day.date)">{{day.day}}@if(day.count){<small>{{day.count}} venda(s)</small>}</button>}@else{<span></span>}}</div></section>
   <section class="card"><div class="sale-actions"><button class="link" [attr.aria-pressed]="salesView==='day'" (click)="salesView='day'">Dia selecionado</button><button class="link" [attr.aria-pressed]="salesView==='month'" (click)="salesView='month'">Ver mês inteiro</button></div><p class="eyebrow">{{salesView==='day'?'FECHAMENTO DO DIA':'FECHAMENTO DO MÊS'}}</p><h3>{{salesView==='day'?(activeSaleDay | date:'dd/MM/yyyy':'UTC'):month}}</h3><p>{{filteredSales.length}} venda(s) · Pedidos <b>{{filteredOrders | currency:'BRL':'symbol':'1.2-2':'pt-BR'}}</b> · Taxas <b>{{filteredFees | currency:'BRL':'symbol':'1.2-2':'pt-BR'}}</b></p>

@@ -115,7 +115,7 @@ export class CrmService {
   const uid=this.uid(),clean=name.trim().replace(/\s+/g,' '),ref=doc(db,'crmProductTypes',encodeURIComponent(crmKey(clean)));
   await runTransaction(db,async transaction=>{await this.requireStore(transaction,uid);this.checkSession(uid);transaction.set(ref,{name:clean});});
  }
- async createSaleWithDelivery(input:SaleInput,selection:{shipmentId:string;deliveryDate:string;paid:boolean;paymentMethod?:PaymentMethod;installments?:1|2|3},requestId:string):Promise<{shipmentId:string;deliveryDate:string;deliveryId:string}>{
+ async createSaleWithDelivery(input:SaleInput,selection:{destination?:Pick<CustomerInput,'address'|'lat'|'lng'|'deliveryNotes'>;shipmentId:string;deliveryDate:string;paid:boolean;paymentMethod?:PaymentMethod;installments?:1|2|3},requestId:string):Promise<{shipmentId:string;deliveryDate:string;deliveryId:string}>{
   const data=normalizeSale(input),uid=this.uid();
   if(!/^[a-zA-Z0-9-]{16,80}$/.test(requestId))throw new Error('Identificador da venda inválido.');
   if(!selection.shipmentId||selection.shipmentId.includes('/'))throw new Error('Selecione uma remessa.');
@@ -134,7 +134,11 @@ export class CrmService {
    const shipment=await transaction.get(doc(db,'shipments',selection.shipmentId));
    if(!customerDoc.exists()||customerDoc.data()['deleted'])throw new Error('Selecione um cliente cadastrado.');
    if(!shipment.exists())throw new Error('A remessa selecionada não existe mais.');
-   const customer=normalizeCustomer(customerDoc.data() as CustomerInput);
+   const profile=customerDoc.data() as CustomerInput;
+   const dest=selection.destination;
+   const customer=normalizeCustomer(dest?{
+    ...profile,address:dest.address,lat:dest.lat,lng:dest.lng,deliveryNotes:dest.deliveryNotes??''
+   }:profile);
    const hasPoint=customer.lat!==undefined&&customer.lng!==undefined;
    const product=data.items.map(item=>`${item.quantity} × ${item.name} — R$ ${item.unitPrice.toFixed(2).replace('.',',')} cada`).join('\n');
    this.checkSession(uid);const createdAt=new Date().toISOString();

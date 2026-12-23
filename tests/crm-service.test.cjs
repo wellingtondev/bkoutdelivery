@@ -104,3 +104,19 @@ test('Driver cannot delete CRM customers',async()=>{
  await assert.rejects(()=>h.service.deleteCustomer('c'));
  assert.equal(h.writes.length,0);
 });
+
+test('Temporary destination replaces coordinates and notes only on this delivery',async()=>{
+ for(const coords of [{lat:-19.7,lng:-47.9},{}]){
+  const h=linkedSetup(),profile={...customer,lat:-19,lng:-47,deliveryNotes:'Old'};
+  h.records.set('crmCustomers/c',profile);
+  const id='temporary-address-123';
+  await h.service.createSaleWithDelivery({...sale,deliveryFee:15},{...selection,destination:{address:'Rua Nova 123',deliveryNotes:'Bloco B',...coords}},id);
+  const d=h.records.get('shipments/slot-1230/deliveries/crm-'+id);
+  assert.equal(d.address,'Rua Nova 123');
+  assert.equal(d.customerDeliveryNotes,'Bloco B');
+  assert.equal(d.deliveryFee,15);
+  assert.equal(d.lat,coords.lat);
+  assert.equal(h.records.get('tracking/'+d.trackingCode).destination?.lng,coords.lng);
+  assert.deepEqual(h.records.get('crmCustomers/c'),profile);
+ }
+});
