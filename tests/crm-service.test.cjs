@@ -83,3 +83,24 @@ test('CRM alerts include all registered flavors and handle older profiles',()=>{
   assert.equal(c.unread()[0].flavorLabel,label);
  }
 });
+
+test('Deleted customer leaves active list, retains sales and blocks new orders',async()=>{
+ const h=linkedSetup(),c=h.service;
+ c.start();await h.change({uid:'store'});
+ await c.createSale(sale,'original-sale-123456');
+ await c.deleteCustomer('c');
+ const data=h.records.get('crmCustomers/c');
+ assert.equal(data.deleted,true);
+ h.listeners.find(l=>l.ref.path==='crmCustomers').ok({docs:[{id:'c',data:()=>data},{id:'other',data:()=>customer}]});
+ assert.deepEqual([...c.customers().map(x=>x.id)],['other']);
+ assert.equal(c.deletedNames().get('c'),data.name);
+ assert.ok(h.records.has('crmSales/original-sale-123456'));
+ await assert.rejects(()=>c.createSale(sale));
+ await assert.rejects(()=>c.createSaleWithDelivery(sale,selection,'deleted-customer-12345'));
+ c.stop();
+});
+test('Driver cannot delete CRM customers',async()=>{
+ const h=setup();h.records.set('users/store',{role:'DRIVER'});
+ await assert.rejects(()=>h.service.deleteCustomer('c'));
+ assert.equal(h.writes.length,0);
+});

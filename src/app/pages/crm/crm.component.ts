@@ -149,7 +149,7 @@ export class CrmComponent implements OnDestroy {
  get orderTotal(){try{return saleOrderValue(this.sale.items);}catch{return null;}}
  get saleTotal(){const value=this.orderTotal;return value===null||!Number.isFinite(this.sale.deliveryFee)||this.sale.deliveryFee<0?null:(Math.round(value*100)+Math.round(this.sale.deliveryFee*100))/100;}
  get shareUrl(){return 'https://wa.me/?text='+encodeURIComponent(this.shareText);}
- customerName(id:string){return this.crm.customers().find(c=>c.id===id)?.name??'Cliente não disponível';}
+ customerName(id:string){return this.crm.customers().find(c=>c.id===id)?.name??this.crm.deletedNames().get(id)??'Cliente não disponível';}
  newCustomer():void{this.showCustomerZones=false;this.cancelAddress();this.editingId=undefined;this.customer=this.emptyCustomer();this.manualAddress=false;this.flavorText='';this.customerOpen=true;this.feedback.set('');this.addressStatus.set('');}
  editCustomer(c:CrmCustomer):void{this.showCustomerZones=false;this.cancelAddress();this.editingId=c.id;this.customer={name:c.name,phone:c.phone,address:c.address,deliveryNotes:c.deliveryNotes??'',productType:c.productType,productTypes:[...this.typesFor(c)],favoriteFlavors:[...c.favoriteFlavors],...(c.deliveryFee!==undefined?{deliveryFee:c.deliveryFee}:{}),...(c.lat!==undefined&&c.lng!==undefined?{lat:c.lat,lng:c.lng}:{})};this.manualAddress=c.lat===undefined;this.customerOpen=true;this.flavorText='';this.feedback.set('');this.addressStatus.set('');}
  closeCustomer():void{if(this.saving())return;this.cancelAddress();this.customerOpen=false;}
@@ -169,6 +169,16 @@ export class CrmComponent implements OnDestroy {
    else{await this.crm.addFlavor(selected);if(!this.customer.favoriteFlavors.some(v=>crmKey(v)===crmKey(selected)))this.customer.favoriteFlavors=[...this.customer.favoriteFlavors,selected];}
    dialog.close();this.catalogName='';
   }catch(error){this.catalogError.set(this.message(error));}finally{this.saving.set(false);}
+ }
+ async deleteCustomer(c:CrmCustomer){
+  if(this.saving()||!window.confirm(['Excluir este cliente do CRM?',c.name,c.phone,c.address,'','As vendas e entregas anteriores serão preservadas.'].join('\n')))return;
+  this.saving.set(true);
+  try{
+   await this.crm.deleteCustomer(c.id);
+   if(this.editingId===c.id){this.cancelAddress();this.customerOpen=false;this.editingId=undefined;}
+   if(!this.editingSaleId&&this.sale.customerId===c.id)this.selectSaleCustomer('');
+   this.feedback.set('Cliente excluído do CRM.');
+  }catch(error){this.feedback.set(this.message(error));}finally{this.saving.set(false);}
  }
  async saveCustomer():Promise<void>{if(this.saving())return;this.saving.set(true);this.feedback.set('');try{await this.crm.saveCustomer(this.customer,this.editingId);this.cancelAddress();this.customerOpen=false;this.feedback.set('Cliente salvo com sucesso.');}catch(error){this.feedback.set(this.message(error));}finally{this.saving.set(false);}}
  startSale(customer:CrmCustomer):void{this.createDelivery=null;this.editingSaleId='';this.saleRequestId='';this.sale=this.emptySale();this.selectSaleCustomer(customer.id);this.saleSearch='';this.selectTab('sales');}

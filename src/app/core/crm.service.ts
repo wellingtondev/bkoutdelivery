@@ -10,6 +10,7 @@ import { CrmCustomer, CrmSale, CustomerInput, SaleInput, crmKey, inactivityAlert
 export class CrmService {
  readonly stockCategories=signal<{id:string;name:string;parentId:string}[]>([]);
  readonly stockProducts=signal<{id:string;name:string;categoryId:string;quantity:number;variation?:string}[]>([]);
+ readonly deletedNames=signal(new Map<string,string>());
  readonly customers=signal<CrmCustomer[]>([]);
  readonly sales=signal<CrmSale[]>([]);
  readonly productTypes=signal<string[]>([]);
@@ -37,7 +38,7 @@ export class CrmService {
  private authListener:(()=>void)|null=null;
  private generation=0;
  private consumers=0;
- private clear():void{this.receipts.set(new Map());this.readError.set('');this.alertDay.set(saoPauloDay());this.stockCategories.set([]);this.stockProducts.set([]);this.generation++;this.listeners.forEach(stop=>stop());this.listeners=[];this.customers.set([]);this.sales.set([]);this.flavors.set([]);this.productTypes.set([]);this.loading.set(false);}
+ private clear():void{this.receipts.set(new Map());this.readError.set('');this.alertDay.set(saoPauloDay());this.stockCategories.set([]);this.stockProducts.set([]);this.generation++;this.listeners.forEach(stop=>stop());this.listeners=[];this.deletedNames.set(new Map());this.customers.set([]);this.sales.set([]);this.flavors.set([]);this.productTypes.set([]);this.loading.set(false);}
  start():void{
   this.consumers++;
   if(this.authListener)return;
@@ -59,7 +60,16 @@ export class CrmService {
       if(generation!==this.generation||auth.currentUser?.uid!==user.uid)return;
       if(name==='stockCategories')this.stockCategories.set(snapshot.docs.map(d=>({...d.data(),id:d.id} as {id:string;name:string;parentId:string})));
       if(name==='stockProducts')this.stockProducts.set(snapshot.docs.map(d=>({...d.data(),id:d.id} as {id:string;name:string;categoryId:string;quantity:number;variation?:string})));
-      if(name==='crmCustomers')this.customers.set(snapshot.docs.map(d=>({...d.data(),id:d.id} as CrmCustomer)).sort((a,b)=>a.name.localeCompare(b.name)));
+      if(name==='crmCustomers'){
+       const active:CrmCustomer[]=[], deleted=new Map<string,string>();
+       for(const d of snapshot.docs){
+        const data=d.data();
+        if(data['deleted'])deleted.set(d.id,data['name']);
+        else active.push({...data,id:d.id} as CrmCustomer);
+       }
+       this.deletedNames.set(deleted);
+       this.customers.set(active.sort((a,b)=>a.name.localeCompare(b.name)));
+      }
       if(name==='crmSales')this.sales.set(snapshot.docs.map(d=>({...d.data(),id:d.id} as CrmSale)).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt)));
       if(name==='crmProductTypes')this.productTypes.set(snapshot.docs.map(d=>String(d.data()['name'])).sort((a,b)=>a.localeCompare(b)));
       if(name==='crmFlavors')this.flavors.set(snapshot.docs.map(d=>String(d.data()['name'])).sort((a,b)=>a.localeCompare(b)));
@@ -74,13 +84,24 @@ export class CrmService {
  private uid():string{const uid=auth.currentUser?.uid;if(!uid)throw new Error('Entre novamente para acessar o CRM.');return uid;}
  private async requireStore(transaction:Transaction,uid:string):Promise<void>{const profile=await transaction.get(doc(db,'users',uid));if(profile.data()?.['role']!=='STORE'||profile.data()?.['active']===false)throw new Error('Somente a loja ativa pode alterar o CRM.');}
  private checkSession(uid:string):void{if(auth.currentUser?.uid!==uid)throw new Error('Sua sessão mudou. Entre novamente.');}
+ async deleteCustomer(id:string):Promise<void>{
+  if(!id||id.includes('/'))throw new Error('Cliente inválido.');
+  const uid=this.uid(),ref=doc(db,'crmCustomers',id);
+  await runTransaction(db,async tx=>{
+   await this.requireStore(tx,uid);
+   const current=(await tx.get(ref)).data();
+   if(!current||current['deleted'])throw new Error('Cliente já excluído ou indisponível.');
+   this.checkSession(uid);
+   tx.set(ref,{...current,deleted:true});
+  });
+ }
  async saveCustomer(input:CustomerInput,id?:string):Promise<void>{
   const data=normalizeCustomer(input),uid=this.uid();
   if(id!==undefined&&(!id||id.includes('/')||id.length>128))throw new Error('Cliente inválido.');
   const ref=id?doc(db,'crmCustomers',id):doc(collection(db,'crmCustomers'));
   await runTransaction(db,async transaction=>{
    await this.requireStore(transaction,uid);let createdAt=new Date().toISOString();
-   if(id){const current=await transaction.get(ref);if(!current.exists())throw new Error('Cliente não encontrado.');createdAt=current.data()['createdAt'];}
+   if(id){const current=await transaction.get(ref);if(!current.exists()||current.data()['deleted'])throw new Error('Cliente não encontrado.');createdAt=current.data()['createdAt'];}
    this.checkSession(uid);transaction.set(ref,{...data,createdAt});
   });
  }
@@ -111,7 +132,7 @@ export class CrmService {
    }
    const customerDoc=await transaction.get(doc(db,'crmCustomers',data.customerId));
    const shipment=await transaction.get(doc(db,'shipments',selection.shipmentId));
-   if(!customerDoc.exists())throw new Error('Selecione um cliente cadastrado.');
+   if(!customerDoc.exists()||customerDoc.data()['deleted'])throw new Error('Selecione um cliente cadastrado.');
    if(!shipment.exists())throw new Error('A remessa selecionada não existe mais.');
    const customer=normalizeCustomer(customerDoc.data() as CustomerInput);
    const hasPoint=customer.lat!==undefined&&customer.lng!==undefined;
@@ -217,7 +238,7 @@ export class CrmService {
   if(requestId&&!/^[a-zA-Z0-9-]{16,80}$/.test(requestId))throw new Error("Identificador inválido.");
   const data=normalizeSale(input),uid=this.uid(),ref=requestId?doc(db,'crmSales',requestId):doc(collection(db,'crmSales'));
   await runTransaction(db,async transaction=>{
-   await this.requireStore(transaction,uid);const existing=await transaction.get(ref);if(existing.exists()){this.checkSession(uid);return;}const customer=await transaction.get(doc(db,'crmCustomers',data.customerId));if(!customer.exists())throw new Error('Selecione um cliente cadastrado.');
+   await this.requireStore(transaction,uid);const existing=await transaction.get(ref);if(existing.exists()){this.checkSession(uid);return;}const customer=await transaction.get(doc(db,'crmCustomers',data.customerId));if(!customer.exists()||customer.data()['deleted'])throw new Error('Selecione um cliente cadastrado.');
    await this.adjustSaleStock(transaction,[],data.items);
    this.checkSession(uid);transaction.set(ref,{...data,createdAt:new Date().toISOString()});
   });
