@@ -35,19 +35,12 @@ import { isDeliveryExpired } from '../../core/delivery-expiration';
       <section class="card route-planner">
         <h2>Ordem da sua rota</h2>
         @if(slot().time){
-          <strong class="current-slot">Remessa das {{slot().time}} · {{orderedJobs().length}} parada(s)</strong>
-          <p class="muted">Até {{slot().next || '22:00'}} · Horário de Brasília</p>
-        }@else{<p>Nenhuma remessa em horário de saída.</p>}
-        @if(upcoming().length){
-          <button type="button" class="slot-switch" role="switch" [attr.aria-checked]="preview()" (click)="preview.set(!preview())"><i></i> Ver próximas entregas ({{upcoming().length}})</button>
-          @if(preview()){
-            <aside class="preview"><small>Somente consulta · fora da rota atual</small>
-              @for(g of previewGroups();track g.id){
-                <h4>{{g.label}}</h4>
-                @for(d of g.deliveries;track feeKey(d)){<p><span class="slot-tag later">{{slot().times.get(d.shipmentId) || '—'}}</span>{{d.customerName}}</p>}
-              }
-            </aside>
-          }
+          <div class="route-choice">
+            <strong class="current-slot">Em andamento · {{slot().time}} · {{orderedJobs().length}} parada(s)</strong>
+            <button type="button" class="btn secondary" [disabled]="routeSaving() || pending().length>0 || location.starting()" (click)="finishRoute()">Finalizar rota</button>
+          </div>
+        }@else{
+          <p class="muted">Escolha a remessa de hoje. Você pode sair antes do horário previsto.</p>
         }
         @if(orderedJobs().length){
         <p class="muted">Use as setas para organizar as paradas desta remessa. Salvar vincula essas entregas a você e atualiza a posição no link do cliente.</p>
@@ -59,7 +52,26 @@ import { isDeliveryExpired } from '../../core/delivery-expiration';
         }
         <button class="btn" [disabled]="routeSaving() || !orderedJobs().length" (click)="saveRoute()">{{routeSaving() ? 'Calculando e salvando…' : 'Salvar ordem e calcular horários'}}</button>
         <p role="status">{{routeMessage()}}</p><small>Rotas e estimativas: Google Maps · Sujeitas ao trânsito e às paradas.</small>
-        }@else{<p class="muted">Sem paradas para organizar agora. @if(slot().next){Próxima saída às {{slot().next}}.}</p>}
+        }@else if(slot().time){<p class="muted">Sem paradas pendentes. Finalize a rota para escolher outra remessa.</p>}
+        @for(g of availableGroups();track g.id){
+          <section class="route-option">
+            <div class="route-choice">
+              <strong>Remessa das {{g.id.slice(11)}} · {{g.deliveries.length}} entrega(s)</strong>
+              @if(!slot().time){
+                <button type="button" class="btn" [disabled]="routeSaving()" (click)="startRoute(g.id)">Iniciar rota das {{g.id.slice(11)}}</button>
+              }
+            </div>
+            <details [open]="!slot().time">
+              <summary>Endereços da remessa</summary>
+              @for(d of g.deliveries;track feeKey(d)){
+                <p><span class="slot-tag later">{{g.id.slice(11)}}</span><strong>{{d.customerName}}</strong><br>{{d.address}}</p>
+              }
+            </details>
+          </section>
+        }@empty{
+          @if(!slot().time){<p class="muted">Nenhuma remessa disponível para hoje.</p>}
+        }
+        @if(slot().time && availableGroups().length){<small>Finalize a rota atual para iniciar outra remessa.</small>}
       </section>
       @for(group of groups(); track group.id){
         <section class="shipment-group">
@@ -117,12 +129,10 @@ import { isDeliveryExpired } from '../../core/delivery-expiration';
   styles: [`
   .slot-tag,.current-slot{display:inline-block;background:#153928;color:#9befbb;border-radius:8px;padding:5px 9px;font-size:14px;margin-right:9px;white-space:nowrap}
   .slot-tag.later{background:#34343f;color:#dddde7}
-  .slot-switch{display:flex;align-items:center;gap:10px;background:none;color:#eee;border:0;padding:12px 0;cursor:pointer;font:inherit}
-  .slot-switch i{background:#51515e;padding:3px;width:40px;border-radius:20px}
-  .slot-switch i:before{content:'';display:block;width:16px;height:16px;border-radius:50%;background:white}
-  .slot-switch[aria-checked=true] i{background:#e53225}
-  .slot-switch[aria-checked=true] i:before{margin-left:auto}
-  .preview{background:#101014;border:1px solid #373741;border-radius:12px;padding:14px;max-height:280px;overflow:auto}
+  .route-choice{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .route-option{border:1px solid #373741;padding:16px;border-radius:14px;margin:14px 0;background:#111114;overflow-wrap:anywhere}
+  .route-option summary{cursor:pointer;color:#ff948b;padding:14px 0 4px}
+  .route-option p{line-height:1.6;border-top:1px solid #333;padding-top:10px}
   .fee-request{margin:16px 0;padding:12px 0;border-top:1px solid #34343d}.fee-open{min-height:44px;padding:8px 0}.fee-open:disabled{opacity:.5;cursor:not-allowed}.fee-request>small{display:block}.fee-status{font-size:13px;line-height:1.6}.fee-editor{display:grid;gap:12px;padding:16px;background:#202025;border-radius:12px}.fee-editor label{display:grid;gap:8px}.fee-editor select{width:100%;padding:12px;border:1px solid #555560;background:#09090b;color:white;border-radius:8px}.job-heading{display:flex;align-items:flex-start;gap:12px}.job-heading .delivery-toggle{flex:1;min-width:0;gap:8px;padding:8px 0}.delivery-toggle strong{min-width:0;overflow-wrap:anywhere}.delivery-fee{flex-shrink:0;text-align:right;background:#142b20;border:1px solid #285d40;border-radius:12px;padding:8px 12px}.delivery-fee small{display:block;color:#a6cbb2;font-size:11px}.delivery-fee strong{display:block;color:#9ee0b8;font-size:20px;white-space:nowrap;margin-top:4px}.route-planner{margin-top:20px}.route-stop{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #333}.route-stop>div{display:flex;gap:8px}.route-stop span{overflow-wrap:anywhere}.shipment-group{margin-top:28px}.delivery-toggle{display:flex;justify-content:space-between;width:100%;background:none;border:0;color:inherit;font-size:20px;text-align:left;cursor:pointer}.collection{display:grid;gap:6px;border:1px solid #f3b34c;background:#352513;padding:16px;border-radius:12px;color:#ffe0a3}.collection strong{font-size:28px}.collection.paid{border-color:#285d40;background:#142b20;color:#9ee0b8}.delivery-note{padding:14px;background:#242429;border-left:3px solid #ed3024;margin:16px 0;white-space:pre-wrap;overflow-wrap:anywhere}.whatsapp{background:#176d42}.statusbar small{display:block;margin-top:6px}.feedback{color:#ff8b83}.job .actions{flex-wrap:wrap}.job .actions .btn{flex:1;min-width:150px}.job h3{margin-bottom:4px}.open-title{margin-top:36px;padding-top:26px;border-top:1px solid #29292e}`]
 })
 export class DriverComponent implements OnInit, OnDestroy {
@@ -150,11 +160,29 @@ export class DriverComponent implements OnInit, OnDestroy {
   readonly routeIds = signal<string[]>([]);
   readonly routeSaving = signal(false);
   readonly routeMessage = signal('');
-  readonly slot=computed(()=>routeWindow(this.svc.shipments(),this.expirationClock()));
-  readonly preview=signal(false);
-  readonly upcoming=computed(()=>this.jobs().filter(d=>this.isUpcoming(d)));
-  isUpcoming(d:Delivery){
-    return this.slot().upcoming(d);
+  readonly selectedRoute=signal('');
+  readonly slot=computed(()=>routeWindow(this.svc.shipments(),this.expirationClock(),this.selectedRoute()));
+  readonly availableGroups=computed(()=>driverDayGroups(
+    this.jobs().filter(d=>this.slot().available(d)&&!this.slot().includes(d)),this.svc.shipments()
+  ).sort((a,b)=>a.id.localeCompare(b.id)));
+  private get routeStorage(){return 'driver.route.'+this.auth.user?.uid;}
+  private chooseRoute(key:string){
+    this.selectedRoute.set(key);
+    this.routeIds.set([]);
+    this.routeMessage.set('');
+    this.collapsed.set([]);
+    try{if(key)localStorage.setItem(this.routeStorage,key);else localStorage.removeItem(this.routeStorage);}catch{}
+  }
+  startRoute(key:string){
+    this.refreshExpirationClock();
+    if(this.routeSaving()||this.slot().time||!this.availableGroups().some(g=>g.id===key))return;
+    this.chooseRoute(key);
+  }
+  async finishRoute(){
+    if(this.routeSaving()||this.pending().length||!this.slot().time)return;
+    if(this.orderedJobs().length&&!window.confirm('Ainda há entregas pendentes. Finalizar a rota e parar o GPS? As entregas continuarão abertas para retomar depois.'))return;
+    if(this.location.activeDeliveryId())await this.stopGps();
+    this.chooseRoute('');
   }
   readonly orderedJobs = computed(()=>{
     const jobs=this.jobs().filter(this.slot().includes).sort((a,b)=>(a.routeOrder ?? Number.MAX_SAFE_INTEGER)-(b.routeOrder ?? Number.MAX_SAFE_INTEGER)||a.id.localeCompare(b.id));
@@ -202,8 +230,7 @@ export class DriverComponent implements OnInit, OnDestroy {
   readonly amount = amountToCollect;
   readonly payment = paymentLabel;
   readonly whatsapp = arrivalWhatsApp;
-  readonly previewGroups=computed(()=>driverDayGroups(this.upcoming(),this.svc.shipments()).sort((a,b)=>a.id.localeCompare(b.id)));
-  readonly groups = computed(() => driverDayGroups([...this.orderedJobs(),...this.jobs().filter(d=>!this.slot().includes(d)&&!this.isUpcoming(d))], this.svc.shipments()));
+  readonly groups = computed(() => driverDayGroups(this.orderedJobs(),this.svc.shipments()));
   toggle(id:string):void { this.collapsed.update(ids=>ids.includes(id)?ids.filter(v=>v!==id):[...ids,id]); }
   expandGroup(deliveries:Delivery[],expand:boolean):void {
     const ids=new Set(deliveries.map(d=>d.id));
@@ -218,7 +245,7 @@ export class DriverComponent implements OnInit, OnDestroy {
     const previous=this.slot();
     this.expirationClock.set(now);
     if(previous.time!==this.slot().time||previous.day!==this.slot().day){
-      this.routeIds.set([]);this.routeMessage.set('');this.preview.set(false);
+      if(previous.day!==this.slot().day||previous.time)this.chooseRoute('');
     }
     const active = this.location.activeDeliveryId();
     const delivery = active ? this.svc.deliveries().find(item => item.id === active) : undefined;
@@ -229,6 +256,7 @@ export class DriverComponent implements OnInit, OnDestroy {
     && !isDeliveryExpired(delivery, this.svc.shipments(), this.expirationClock())));
   constructor(public svc: DeliveryService, public location: LocationService, public auth: AuthService, private estimator: RouteEstimator, private fees: FeeChangeService) {}
   ngOnInit(): void {
+    try{this.selectedRoute.set(localStorage.getItem(this.routeStorage)??'');}catch{}
     this.refreshExpirationClock();
     this.expirationTimer = setInterval(this.refreshExpirationClock, 30000);
     document.addEventListener('visibilitychange', this.refreshExpirationClock);

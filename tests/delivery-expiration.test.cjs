@@ -99,3 +99,24 @@ test('Only the current daily slot can be planned, even with a previous delivery 
  assert.equal(at('18:00').includes(second),false);
  assert.equal(at('22:00').time,undefined);
 });
+
+test('Driver finishes one route and starts a later slot early without mixing stops',async()=>{
+ const h=component(new Date('2026-11-03T13:00:00-03:00'));
+ h.svc.shipments.set([{id:'s1',time:'12:30'},{id:'s2',time:'15:30'}]);
+ const second=delivery({id:'d2',shipmentId:'s2',address:'Rua Dois'});
+ h.rows.set([delivery(),second,delivery({...second,id:'tomorrow',deliveryDate:'2026-11-04'})]);
+ h.c.ngOnInit();
+ assert.equal(h.c.availableGroups().length,2);
+ h.c.startRoute('2026-11-03/12:30');
+ h.c.startRoute('2026-11-03/15:30');
+ assert.equal(h.c.orderedJobs()[0].id,'d1');
+ h.rows.set([second]);
+ await h.c.finishRoute();
+ assert.equal(h.c.slot().time,undefined);
+ h.c.startRoute('2026-11-03/15:30');
+ assert.equal(h.c.orderedJobs().length,1);
+ assert.equal(h.c.orderedJobs()[0].address,'Rua Dois');
+ h.setTime(new Date('2026-11-03T17:00:00-03:00'));h.intervals[0]();
+ assert.equal(h.c.slot().time,'15:30');
+ h.c.ngOnDestroy();
+});

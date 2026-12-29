@@ -40,12 +40,13 @@ const localTime = new Intl.DateTimeFormat('en-GB', {
   timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
 });
 
-export function routeWindow(shipments:Shipment[], now:Date){
+export function routeWindow(shipments:Shipment[], now:Date, selected?:string){
   const day=saoPauloDay(now);
   const clock=localTime.format(now);
   const slots=recurringShipments(shipments).map(s=>s.time).filter(t=>t<'22:00');
   const next=slots.find(t=>t>clock);
-  const time=clock<'22:00'?slots.filter(t=>t<=clock).pop():undefined;
+  const requested=selected===undefined?slots.filter(t=>t<=clock).pop():slots.find(t=>day+'/'+t===selected);
+  const time=clock<'22:00'?requested:undefined;
   const times=new Map(shipments.map(s=>[s.id,s.time]));
   const includes=(d:Delivery)=>!!time && times.get(d.shipmentId)===time && deliveryDay(d,shipments)===day;
   const upcoming=(d:Delivery)=>{
@@ -54,5 +55,6 @@ export function routeWindow(shipments:Shipment[], now:Date){
     return d.status==='WAITING' && (!scheduled||scheduled>day||
       (scheduled===day&&(!start||start>clock)));
   };
-  return {day,time,next,includes,times,upcoming};
+  const available=(d:Delivery)=>clock<'22:00' && deliveryDay(d,shipments)===day && slots.includes(times.get(d.shipmentId)??'');
+  return {day,time,next,includes,times,upcoming,available};
 }

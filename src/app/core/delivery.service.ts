@@ -316,7 +316,7 @@ export class DeliveryService implements OnDestroy {
       const manifest = await transaction.get(manifestRef);
       const previous = routeEntries(manifest.data()?.['routeEntries']).filter(entry => !selectedKeys.has(routeKey(entry)));
       const all = windowKey ? selected : [...selected, ...previous];
-      const slot=windowKey?routeWindow(this.shipments(),new Date()):null;
+      const slot=windowKey?routeWindow(this.shipments(),new Date(),windowKey):null;
       if (all.length > 100) throw new Error('A rota comporta até 100 entregas.');
       const active = [];
       for (const entry of all) {
@@ -337,7 +337,7 @@ export class DeliveryService implements OnDestroy {
       }
       if (auth.currentUser?.uid !== driverId) throw new Error('Entre novamente para organizar a rota.');
       if(windowKey){
-        const latest=routeWindow(this.shipments(),new Date());
+        const latest=routeWindow(this.shipments(),new Date(),windowKey);
         if(windowKey!==latest.day+'/'+latest.time)throw new Error('Horário da remessa encerrado.');
       }
       active.forEach(({ entry, ref }, index) => {
