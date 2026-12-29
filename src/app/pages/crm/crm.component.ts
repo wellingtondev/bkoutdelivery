@@ -17,10 +17,11 @@ import { CrmSale, CrmCustomer, CustomerInput, SaleInput, purchaseIndex, crmKey, 
 import { recurringShipments, saoPauloDay } from '../../core/shipment-calendar';
 import { AddressAutocomplete, AddressSuggestion, addressSearchError } from '../../core/address-autocomplete';
 
-type Tab='ranking'|'stock'|'customers'|'sales'|'reports'|'notifications'|'whatsapp';
-@Component({standalone:true,imports:[DeliveryMapComponent,CrmStockComponent,CrmAlertsComponent,CommonModule,FormsModule,RouterLink,CrmConversationsComponent],templateUrl:'./crm.component.html',styleUrl:'./crm.component.css'})
+import { FiadoComponent } from './fiado.component';
+type Tab='fiado'|'ranking'|'stock'|'customers'|'sales'|'reports'|'notifications'|'whatsapp';
+@Component({standalone:true,imports:[FiadoComponent,DeliveryMapComponent,CrmStockComponent,CrmAlertsComponent,CommonModule,FormsModule,RouterLink,CrmConversationsComponent],templateUrl:'./crm.component.html',styleUrl:'./crm.component.css'})
 export class CrmComponent implements OnDestroy {
- readonly tabs:{id:Tab;label:string;icon:string}[]=[{id:'stock',label:'Estoque',icon:'▦'},{id:'customers',label:'Clientes',icon:'◉'},{id:'sales',label:'Vendas',icon:'＋'},{id:'ranking',label:'Ranking de clientes',icon:'🏆'},{id:'reports',label:'Relatórios',icon:'▥'},{id:'notifications',label:'Notificações',icon:'🔔'},{id:'whatsapp',label:'WhatsApp',icon:'↗'}];
+ readonly tabs:{id:Tab;label:string;icon:string}[]=[{id:'stock',label:'Estoque',icon:'▦'},{id:'customers',label:'Clientes',icon:'◉'},{id:'sales',label:'Vendas',icon:'＋'},{id:'fiado',label:'Fiado',icon:'▤'},{id:'ranking',label:'Ranking de clientes',icon:'🏆'},{id:'reports',label:'Relatórios',icon:'▥'},{id:'notifications',label:'Notificações',icon:'🔔'},{id:'whatsapp',label:'WhatsApp',icon:'↗'}];
  tab:Tab='customers';
  today=saoPauloDay();month=this.today.slice(0,7);search='';saleSearch='';
  readonly feedback=signal('');readonly saving=signal(false);

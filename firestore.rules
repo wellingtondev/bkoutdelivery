@@ -10,6 +10,25 @@ service cloud.firestore {
     // CRM is private to active store staff; deliveries do not grant CRM access.
     function crmText(value, max) { return value is string && value.size() <= max; }
     function crmMoney(value) { return value is number && value >= 0 && value <= 10000000; }
+    match /crmFiado/{id} {
+      allow read: if role('STORE');
+      allow create: if role('STORE')
+        && request.resource.data.keys().hasOnly(['name','phone','address','cents','dates','paid','createdAt'])
+        && crmText(request.resource.data.name,160) && request.resource.data.name.size()>0
+        && crmText(request.resource.data.address,500) && request.resource.data.address.size()>0
+        && request.resource.data.phone.matches('[0-9]{10,15}')
+        && crmText(request.resource.data.createdAt,40)
+        && request.resource.data.dates is list
+        && request.resource.data.dates.size()>0 && request.resource.data.dates.size()<=120
+        && request.resource.data.cents is int && request.resource.data.cents<=1000000000
+        && request.resource.data.cents>=request.resource.data.dates.size()
+        && request.resource.data.paid is map && request.resource.data.paid.size()==0;
+      allow update: if role('STORE')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paid'])
+        && request.resource.data.paid is map
+        && request.resource.data.paid.size()<=resource.data.dates.size()
+        && request.resource.data.paid.diff(resource.data.paid).affectedKeys().size()==1;
+    }
     match /stockCategories/{id} {
       allow read: if role('STORE');
       allow create, update: if role('STORE')

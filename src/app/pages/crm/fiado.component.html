@@ -1,0 +1,44 @@
+<section>
+ <div class="line"><div><h2>Fiado</h2><p class="muted">Controle de recebimentos independente das vendas e do estoque.</p></div>
+ @if(!open){<button class="btn" [disabled]="loading()||unavailable()" (click)="open=true">+ Novo fiado</button>}</div>
+ @if(loading()){<p role="status">Carregando fiados…</p>}
+ @else if(unavailable()){<p role="alert">Não foi possível carregar o fiado. Confira a conexão e as regras do Firestore.</p>}
+ @else{
+ <div class="line card"><b>Saldo em aberto · todos os meses</b><strong>{{money(balance())}}</strong></div>
+ @if(open){
+ <form class="card" #form="ngForm" (ngSubmit)="save()">
+ <fieldset [disabled]="busy()">
+ <div class="line"><h3>Novo fiado</h3><button type="button" class="link" (click)="reset()">Cancelar</button></div>
+ <label>Buscar cliente cadastrado (opcional)<input type="search" autocomplete="off" name="lookup" [(ngModel)]="lookup" placeholder="Nome ou telefone"></label>
+ @if(lookup.trim()){@for(c of suggestions();track c.id){<button type="button" class="btn secondary" (click)="choose(c)">{{c.name}} · {{c.phone}}</button>}@empty{<small>Preencha os dados abaixo.</small>}}
+ <div class="grid">
+ <label>Nome<input name="name" required maxlength="160" [(ngModel)]="draft.name"></label>
+ <label>Telefone com DDD<input name="phone" type="tel" required maxlength="22" [(ngModel)]="draft.phone"></label>
+ <label class="full">Endereço<input name="address" required maxlength="500" [(ngModel)]="draft.address"></label>
+ <label>Valor total (R$)<input name="value" type="number" step="0.01" min="0.01" max="10000000" required [(ngModel)]="draft.value" (ngModelChange)="calculate()"></label>
+ <label>Primeiro vencimento<input name="first" type="date" required [(ngModel)]="draft.first" (ngModelChange)="calculate()"></label>
+ <label>Quantidade de parcelas<input name="count" type="number" min="1" max="120" required [(ngModel)]="draft.count" (ngModelChange)="calculate()"></label>
+ <label>Frequência<select name="monthly" [(ngModel)]="draft.monthly" (ngModelChange)="calculate()"><option [ngValue]="true">Mensal</option><option [ngValue]="false">Intervalo em dias</option></select></label>
+ @if(!draft.monthly){<label>Dias entre parcelas<input name="interval" type="number" min="1" max="365" required [(ngModel)]="draft.interval" (ngModelChange)="calculate()"></label>}
+ </div>
+ @if(preview.length){<h3>Confira os vencimentos</h3>
+ @for(r of preview;track $index){<div class="line part"><label>Parcela {{$index+1}}<input type="date" [name]="'due'+$index" required [(ngModel)]="r.date"></label><b>{{money(r.cents)}}</b></div>}
+ }@else if(draft.value){<p>Confira as datas e informe ao menos R$ 0,01 por parcela.</p>}
+ <button class="btn" [disabled]="form.invalid||!preview.length||busy()">{{busy()?'Salvando…':'Salvar fiado'}}</button>
+ </fieldset></form>}
+ @if(error()){<p role="alert">{{error()}}</p>}
+ <label>Consultar fiados<input type="search" [(ngModel)]="search" placeholder="Buscar por nome ou telefone"></label>
+ @for(a of filtered;track a.id){
+ <details class="card"><summary>{{a.name}} · {{a.phone}} <strong>{{a.balance?money(a.balance)+' em aberto':'Quitado'}}</strong>
+ <small>{{a.dates.length}} parcela(s) · Total {{money(a.cents)}} @if(a.next){ · Próximo vencimento {{date(a.next)}}}</small></summary>
+ <p>{{a.address}}</p>
+ @for(r of a.rows;track r.index){
+ <div class="line part"><div><b>{{monthLabel(r.date)}} · {{money(r.cents)}}</b>
+ <small>Parcela {{r.index+1}}/{{a.rows.length}} · Vencimento {{date(r.date)}}</small>
+ @if(r.paid){<small class="paid">Paga em {{date(r.paid)}}</small>}
+ @else if(r.date<crm.alertDay()){<small class="late">Em atraso</small>}</div>
+ <button type="button" class="btn secondary" [disabled]="busy()" (click)="toggle(a.id,r.index,!r.paid)">{{r.paid?'Desfazer pagamento':'Marcar como paga'}}</button></div>}
+ </details>
+ }@empty{<p class="muted">{{search?'Nenhum fiado encontrado.':'Nenhum fiado cadastrado.'}}</p>}
+ }
+</section>
