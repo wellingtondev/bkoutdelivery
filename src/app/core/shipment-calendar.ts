@@ -35,3 +35,24 @@ export function deliveryDay(delivery: Pick<Delivery, 'shipmentId' | 'deliveryDat
   const legacy = shipments.find(shipment => shipment.id === delivery.shipmentId)?.date;
   return validDeliveryDate(legacy) ? legacy : null;
 }
+
+const localTime = new Intl.DateTimeFormat('en-GB', {
+  timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+});
+
+export function routeWindow(shipments:Shipment[], now:Date){
+  const day=saoPauloDay(now);
+  const clock=localTime.format(now);
+  const slots=recurringShipments(shipments).map(s=>s.time).filter(t=>t<'22:00');
+  const next=slots.find(t=>t>clock);
+  const time=clock<'22:00'?slots.filter(t=>t<=clock).pop():undefined;
+  const times=new Map(shipments.map(s=>[s.id,s.time]));
+  const includes=(d:Delivery)=>!!time && times.get(d.shipmentId)===time && deliveryDay(d,shipments)===day;
+  const upcoming=(d:Delivery)=>{
+    const scheduled=deliveryDay(d,shipments);
+    const start=times.get(d.shipmentId);
+    return d.status==='WAITING' && (!scheduled||scheduled>day||
+      (scheduled===day&&(!start||start>clock)));
+  };
+  return {day,time,next,includes,times,upcoming};
+}

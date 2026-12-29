@@ -48,7 +48,7 @@ function component(now = before) {
   const { DriverComponent } = load('src/app/pages/driver/driver.component.ts', {
     '@angular/core':{Component:()=>target=>target, signal, computed:fn=>fn},
     '@angular/common':{}, '../../core/route-estimator':{}, '../../core/delivery.service':{}, '../../core/location.service':{}, '../../core/auth.service':{},
-    '../../core/driver-actions':{}, '../../core/payment':{}, '../../models/models':{}, '../../components/driver-history/driver-history.component':{}, './driver-groups':{},
+    '../../core/driver-actions':{}, '../../core/payment':{}, '../../models/models':{}, '../../components/driver-history/driver-history.component':{}, './driver-groups':load('src/app/pages/driver/driver-groups.ts',{'../../core/shipment-calendar':calendar}),
     '../../core/delivery-expiration':policy()
   }, { Date:ClockDate, window:target, document:target,
     setInterval:fn=>{intervals.push(fn);return intervals.length;}, clearInterval:id=>calls.push(['clear',id]) });
@@ -82,4 +82,20 @@ test('TEST-05 GPS stops after server removes active delivery, but not during loa
   state.svc.loading.set(false);state.intervals[0]();
   assert.equal(state.calls.filter(call=>call[0]==='stop').length,1);
   state.c.ngOnDestroy();
+});
+
+test('Only the current daily slot can be planned, even with a previous delivery in transit',()=>{
+ const slots=[{id:'s1',time:'12:30'},{id:'s2',time:'15:30'},{id:'s3',time:'18:00'}];
+ const at=t=>calendar.routeWindow(slots,new Date('2026-11-03T'+t+'-03:00'));
+ const first=delivery({status:'OUT_FOR_DELIVERY'}), second=delivery({shipmentId:'s2'});
+ assert.equal(at('12:29').includes(first),false);
+ assert.equal(at('12:30').includes(first),true);
+ assert.equal(at('15:29').upcoming(second),true);
+ assert.equal(at('15:29').includes(second),false);
+ assert.equal(at('15:30').includes(first),false);
+ assert.equal(at('15:30').upcoming(first),false);
+ assert.equal(at('15:30').includes(second),true);
+ assert.equal(at('15:30').includes({...second,deliveryDate:'2026-11-04'}),false);
+ assert.equal(at('18:00').includes(second),false);
+ assert.equal(at('22:00').time,undefined);
 });

@@ -1,3 +1,4 @@
+export { routeWindow } from '../../core/shipment-calendar';
 import type { Delivery, Shipment } from '../../models/models';
 import { deliveryDay } from '../../core/shipment-calendar';
 

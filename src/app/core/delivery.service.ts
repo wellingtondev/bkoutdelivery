@@ -6,7 +6,7 @@ import { Delivery, NewDelivery, PublicTracking, Shipment } from '../models/model
 import { auth, db } from './firebase';
 import { normalizePayment, amountToCollect } from './payment';
 import { routeEntries, routeEntry, routeKey } from './delivery-route';
-import { deliveryDay, recurringShipments, saoPauloDay, validDeliveryDate } from './shipment-calendar';
+import { routeWindow, deliveryDay, recurringShipments, saoPauloDay, validDeliveryDate } from './shipment-calendar';
 import { DeliveryZones, deliveryFeeForPoint } from './delivery-zones';
 
 @Injectable({ providedIn: 'root' })
@@ -291,7 +291,7 @@ export class DeliveryService implements OnDestroy {
     });
   }
 
-  async saveRoute(deliveryIds: string[], estimates: Record<string, string | null> = {}, calculatedPoints?: Record<string, {lat?:number;lng?:number}>): Promise<void> {
+  async saveRoute(deliveryIds: string[], estimates: Record<string, string | null> = {}, calculatedPoints?: Record<string, {lat?:number;lng?:number}>, windowKey?:string): Promise<void> {
     const driverId = auth.currentUser?.uid;
     if (!driverId) throw new Error('Entre novamente para organizar a rota.');
     if (!deliveryIds.length || deliveryIds.length > 100) throw new Error('Selecione entre 1 e 100 entregas.');
@@ -315,7 +315,8 @@ export class DeliveryService implements OnDestroy {
     await runTransaction(db, async transaction => {
       const manifest = await transaction.get(manifestRef);
       const previous = routeEntries(manifest.data()?.['routeEntries']).filter(entry => !selectedKeys.has(routeKey(entry)));
-      const all = [...selected, ...previous];
+      const all = windowKey ? selected : [...selected, ...previous];
+      const slot=windowKey?routeWindow(this.shipments(),new Date()):null;
       if (all.length > 100) throw new Error('A rota comporta até 100 entregas.');
       const active = [];
       for (const entry of all) {
@@ -326,6 +327,8 @@ export class DeliveryService implements OnDestroy {
         if (!current.exists()) { if (requested) throw new Error('Entrega não encontrada.'); else continue; }
         if (data!['status'] === 'DELIVERED') { if (requested) throw new Error('Esta entrega já foi concluída.'); else continue; }
         if (data!['driverId'] && data!['driverId'] !== driverId) { if (requested) throw new Error('Esta entrega está com outro entregador.'); else continue; }
+        if(slot && (windowKey!==slot.day+'/'+slot.time || !slot.includes({...data,shipmentId:entry.shipmentId} as Delivery)))
+          throw new Error('A remessa mudou. Confira a rota atual.');
         if (calculatedPoints && requested) {
           const point=calculatedPoints[entry.id];
           if(!point || point.lat!==data!['lat'] || point.lng!==data!['lng']) throw new Error('O destino mudou durante o cálculo. Recalcule a rota.');
@@ -333,6 +336,10 @@ export class DeliveryService implements OnDestroy {
         active.push({ entry, ref });
       }
       if (auth.currentUser?.uid !== driverId) throw new Error('Entre novamente para organizar a rota.');
+      if(windowKey){
+        const latest=routeWindow(this.shipments(),new Date());
+        if(windowKey!==latest.day+'/'+latest.time)throw new Error('Horário da remessa encerrado.');
+      }
       active.forEach(({ entry, ref }, index) => {
         const estimate = Object.prototype.hasOwnProperty.call(estimates, entry.id) ? { estimatedArrival: estimates[entry.id] } : calculatedPoints ? {estimatedArrival:null} : {};
         transaction.update(ref, { driverId, routeOrder: index + 1, ...estimate });
